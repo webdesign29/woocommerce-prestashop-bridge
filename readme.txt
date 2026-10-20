@@ -44,7 +44,7 @@ The direct-sale edition sends its license key, platform, local store URL, config
 
 == Changelog ==
 
-= 0.7.9 =
+= 0.7.10 =
 * Preserve registered customer identity on orders; protect native mirror updates.
 
 = 0.7.5 =
