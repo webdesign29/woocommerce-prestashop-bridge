@@ -5,6 +5,7 @@ namespace WD29\Bridge\Shopify;
 final class Woo
 {
     use Orders;
+    use Coupons;
     public function product(int $id, Repository $repo): array
     {
         $p = wc_get_product($id);

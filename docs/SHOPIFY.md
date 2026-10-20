@@ -1,4 +1,4 @@
-# Shopify connection (0.8.5)
+# Shopify connection (0.8.6)
 
 The WooCommerce edition can connect one Shopify store independently of its existing PrestaShop partner. It uses Shopify Admin GraphQL API **2026-10**. Shopify queues, source identities, native mappings and cursors use separate `inklura_shopify_*` tables/options. Do not replace the PrestaShop partner webhook with a Shopify URL.
 
@@ -24,7 +24,7 @@ Secrets are native private options with autoload disabled. Secret inputs are nev
 | Orders | Shopify → native Woo consultation copies with mapped customer/products, exact component checks and matching native tax rates. Custom Shopify statuses display paid/pending/cancelled/refund state without a new payment. Up to 100 product lines and 20 shipping lines. Order access is normally limited to Shopify's standard recent-order window; this release does not request `read_all_orders`. |
 | Refunds/financial edits | Refund notifications refresh source status and total-refunded metadata; no refund is executed or invented in Woo. Changed order financial structure, missing/deleted/custom lines and unmatched tax components require review. Native line identities/history are preserved. |
 
-Shopify product/customer imports become native Woo records and can be captured by the existing Woo/PrestaShop pair under its own native-customer, tax, conflict and license settings. Shopify order consultation copies are excluded from that pair so they cannot enroll as new Woo-source KerAwen financial orders. A direct Shopify/PrestaShop connector, Woo-order export, fulfillment actions, coupon-rule translation and shared Shopify/KerAwen gift-card/store-credit/loyalty checkout are not implemented by this release.
+Shopify product/customer imports become native Woo records and can be captured by the existing Woo/PrestaShop pair under its own native-customer, tax, conflict and license settings. Shopify order consultation copies are excluded from that pair so they cannot enroll as new Woo-source KerAwen financial orders. A direct Shopify/PrestaShop connector, Woo-order export, fulfillment actions, shared Shopify/KerAwen gift-card/store-credit/loyalty checkout are not implemented by this release.
 
 ## Recovery and operations
 
@@ -48,3 +48,21 @@ php includes/worker-cli.php --root=/absolute/wordpress --platform=woo --command=
 API contracts: [Shopify authentication](https://shopify.dev/docs/apps/build/authentication-authorization), [inventory comparison and idempotency](https://shopify.dev/docs/api/admin-graphql/latest/mutations/inventorySetQuantities), [webhook verification](https://shopify.dev/docs/apps/build/webhooks/verify-deliveries), [unique source IDs](https://shopify.dev/docs/apps/build/metafields/working-with-custom-ids).
 
 New optional features default off on an existing connection. Address export requires both customer and address directions to permit writes. Incomplete addresses stop for review. Existing legacy address baselines do not silently accept recipient-name edits. Shopify may normalize address fields; unequal results require review. Image downloads permit only HTTPS cdn.shopify.com /s/files/ URLs, pin public IPs, reject redirects and enforce MIME, dimensions and byte limits. Image and collection imports never delete attachments or terms.
+
+## Optional promotion codes
+
+Enable `coupons` and select their direction only after granting `read_discounts` (and `write_discounts` for both directions). Configure the three discount webhooks with the native button. Manual coupon export accepts a Woo coupon ID; automatic export is a separate opt-in. API version 2026-10 retains the code-discount queries used here.
+
+Supported rules are ordinary single-code promotions available to all customers and all products, with no usage limit or per-customer quota, no minimum/maximum/exclusions/subscription entitlement, and no combination with another discount. Percent, fixed cart and fixed per-item amounts map to native Woo types. Expiry is preserved. Future Shopify starts are deferred and a previously active mapped copy is suspended until the start. Updated signed notifications wake a stale scheduled wait.
+
+Unsupported or deleted source rules suspend their native copy, preserving coupon/history. If the held copy has not been edited, fixing the source and retrying can restore it. Unsupported native restrictions suspend the native coupon and deactivate its linked Shopify discount in both-direction mode; fixing the native rule and publishing/retrying retains the verified remote baseline. A concurrent edit requires review. Coupon code collisions never merge identities, including native draft/trash records. Creation writes a random provenance tag in its persisted intent before HTTP; a lost response can be recovered by code only when that tag and complete supported contents match.
+
+KerAwen-origin vouchers and consumable shared quotas cannot be exported as independent promotions. Shopify automatic discounts, BXGY, shipping discounts, customer/product-specific rules, minimums and stacking require explicit translation and are held instead of approximated. Native Commerce Pro can transport an ordinary imported Woo promotion to PrestaShop under its own settings; it remains an unlimited promotion, with no shared wallet claim.
+
+## Read-only KerAwen account on Shopify
+
+Requires Commerce Pro with its authoritative account reader, a live licensed Woo/PrestaShop connection with native customer linking, and an existing exact Shopify-to-Woo customer mapping. Enable `account_proxy` and request `write_app_proxy` in the app. In the Shopify app version, set prefix `apps`, subpath `inklura-benefits`, upstream `https://YOUR-WOO-SITE/wp-json/inklura-sync/v1/shopify/account`. The native path setting must match `/apps/inklura-benefits`; other supported Shopify proxy prefixes can be configured explicitly.
+
+The page at `https://STORE.myshopify.com/apps/inklura-benefits` verifies Shopify's raw-query HMAC with repeated-query handling, rejects duplicate subject/auth fields, pins the configured shop/path and accepts timestamps within five minutes. Only the signed logged-in customer ID can select the account. Unmapped, disabled, privileged/mixed-role, rebound or ambiguous native customer identities cannot read benefits. The existing signed peer reader supplies current KerAwen points and available rules; no separate balance is stored. Responses use no-store headers and escaped ordinary HTML rather than Liquid. Anonymous signed requests display a login prompt; direct unsigned requests reveal no balances.
+
+This page provides account consultation. It does not make KerAwen gift cards, credit or loyalty spendable at Shopify checkout. Private-app Shopify Functions and checkout integrations have platform/plan constraints; an atomic authority-backed spending workflow must be implemented before enabling redemption.

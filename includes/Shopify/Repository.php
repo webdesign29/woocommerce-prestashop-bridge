@@ -17,7 +17,7 @@ final class Repository
     public function local(string $kind, int $id): ?array { return $this->sql('SELECT * FROM {s}map WHERE kind=? AND local_id=?', [$kind,$id])[0] ?? null; }
     public function bind(string $kind, string $remote, int $id, string $parent = '', string $inventory = ''): array
     {
-        if (!in_array($kind, ['product','variant','customer','order'], true) || $id < 1) { throw new Failure('invalid_mapping'); }
+        if (!in_array($kind, ['product','variant','customer','order','coupon'], true) || $id < 1) { throw new Failure('invalid_mapping'); }
         $existing = $this->map($kind, $remote); $owner = $this->local($kind, $id);
         if (($existing && (int)$existing['local_id'] !== $id) || ($owner && $owner['remote_id'] !== $remote)) { throw new Failure('mapping_identity_conflict'); }
         $this->sql('INSERT IGNORE INTO {s}map (kind,remote_id,local_id,parent_id,inventory_id) VALUES (?,?,?,?,?)', [$kind,$remote,$id,$parent,$inventory]);
@@ -35,7 +35,8 @@ final class Repository
     }
     public function enqueue(string $kind, string $remote, ?string $delivery = null): void
     {
-        if (!in_array($kind, ['product','customer','order','inventory','product_deleted','customer_deleted','export_product','export_customer'], true)) { throw new Failure('invalid_job_kind'); }
+        if (!in_array($kind, ['product','customer','order','inventory','product_deleted','customer_deleted','export_product','export_customer','coupon','export_coupon','coupon_deleted','discount_unsupported'], true)) { throw new Failure('invalid_job_kind'); }
+        if($kind==='coupon' || $kind==='coupon_deleted'){$this->sql("UPDATE {s}queue SET next_try=0 WHERE kind='coupon' AND remote_id=? AND state='pending' AND error='scheduled_discount_waiting'",[$remote]);}
         if ($delivery === null && $this->sql("SELECT seq FROM {s}queue WHERE kind=? AND remote_id=? AND state IN ('pending','failed','conflict') LIMIT 1", [$kind,$remote])) { return; }
         $id = hash('sha256', $delivery === null ? random_bytes(32) : $delivery);
         $this->sql('INSERT IGNORE INTO {s}queue (event_id,kind,remote_id,created_at) VALUES (?,?,?,?)', [$id,$kind,$remote,time()]);

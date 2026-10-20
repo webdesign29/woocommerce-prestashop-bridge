@@ -1,3 +1,9 @@
+# 0.8.6 — 2026-10-20
+
+- Add optional ordinary coupon synchronization and explicit/opt-in creation: unlimited single-code, all-customer/all-product, non-stacking percent/fixed-cart/fixed-item promotions. Preserve code identity and recover ambiguous creates using a persisted random provenance marker.
+- Suspend mapped copies when source rules become incompatible, scheduled or deleted. Deactivate a linked Shopify discount after an unsupported native restriction change; retain the proven baseline for safe repair. Never independently clone shared quotas, KerAwen-origin entitlements, gift cards, credits or loyalty balances.
+- Add an optional signed Shopify app-proxy account page backed by the existing Commerce Pro/KerAwen account reader. Verify raw-query HMAC, shop, timestamp, configured path and exact native customer ownership before any authority read. Return no-store HTML; no spending, balance copy or consent inference.
+
 # 0.8.5 — 2026-10-20
 
 - Treat missing tag metadata as an empty baseline rather than a one-element array. Cover initial native tags on an exported variable product.

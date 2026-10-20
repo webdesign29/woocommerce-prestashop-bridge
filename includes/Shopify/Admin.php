@@ -5,9 +5,12 @@ require_once __DIR__.'/Model.php';
 require_once __DIR__.'/Repository.php';
 require_once __DIR__.'/Exports.php';
 require_once __DIR__.'/Catalog.php';
+require_once __DIR__.'/Promotions.php';
 require_once __DIR__.'/Connector.php';
 require_once __DIR__.'/Orders.php';
+require_once __DIR__.'/Coupons.php';
 require_once __DIR__.'/Woo.php';
+require_once __DIR__.'/Account.php';
 
 final class Admin
 {
@@ -32,11 +35,15 @@ final class Admin
         add_filter('wc_order_statuses',[self::class,'statuses']);
         add_action('wd29_bridge_tick',[self::class,'tick'],20);
         add_action('rest_api_init',static function(){register_rest_route('inklura-sync/v1','/shopify/webhook',['methods'=>'POST','permission_callback'=>[self::class,'permission'],'callback'=>[self::class,'receive']]);});
+        add_action('rest_api_init',static function(){register_rest_route('inklura-sync/v1','/shopify/account',['methods'=>'GET','permission_callback'=>'__return_true','callback'=>[Account::class,'response']]);});
+        add_filter('rest_pre_serve_request',[Account::class,'serve'],10,4);
         add_action('woocommerce_after_product_object_save',static function($p){self::capture('product',(int)($p->get_parent_id()?:$p->get_id()));},200);
         foreach (['woocommerce_product_set_stock','woocommerce_variation_set_stock'] as $hook) { add_action($hook,static function($p){self::capture('product',(int)($p->get_parent_id()?:$p->get_id()));},200); }
         add_action('profile_update',static function($id){self::capture('customer',(int)$id);},200);
         add_action('user_register',static function($id){self::capture('customer',(int)$id);},200);
         add_action('woocommerce_customer_object_updated_props',static function($c){self::capture('customer',(int)$c->get_id());},200);
+        foreach(['woocommerce_new_coupon','woocommerce_update_coupon']as$hook){add_action($hook,static function($id){self::capture('coupon',(int)$id);},200);}
+        add_filter('woocommerce_coupon_is_valid',static function($valid,$coupon){if($coupon->get_meta('_inklura_shopify_coupon_held'))throw new \Exception('Ce code Shopify est suspendu pendant la vérification de ses règles.');return $valid;},1,2);
         foreach (['woocommerce_can_reduce_order_stock','woocommerce_can_restore_order_stock'] as $filter) {
             add_filter($filter,static function($allowed,$order){return $order && $order->get_meta('_inklura_shopify_order')?false:$allowed;},999,2);
         }
@@ -74,7 +81,7 @@ final class Admin
         try {
             $map=self::repo()->local($kind,$id);
             if ($map) { self::repo()->enqueue($kind,$map['remote_id']); }
-            elseif (!empty(self::config()['export_new_'.$kind]) && (self::config()[$kind==='product'?'catalog_direction':'customer_direction'] ?? '')==='both') {
+            elseif (!empty(self::config()['export_new_'.$kind]) && (self::config()[$kind==='product'?'catalog_direction':($kind==='coupon'?'coupon_direction':'customer_direction')] ?? '')==='both') {
                 self::repo()->enqueue('export_'.$kind,'woo:'.$kind.':'.$id);
             }
         } catch (\Throwable $error) { update_option('inklura_shopify_notice','native_capture_deferred',false); }
@@ -114,11 +121,13 @@ final class Admin
             if ($value!=='') { $config[$key]=$value; }
         }
         if (($old['client_id'] ?? '')!==($config['client_id'] ?? '') || ($old['client_secret'] ?? '')!==($config['client_secret'] ?? '') || ($old['shop'] ?? '')!==$shop || ($old['auth'] ?? '')!==$auth) { $config['token_expires_at']=0; if ($auth==='client_credentials') { $config['access_token']=''; } }
-        foreach (['catalog_direction','customer_direction','customer_address_direction','stock_direction'] as $key) {
+        foreach (['catalog_direction','customer_direction','customer_address_direction','stock_direction','coupon_direction'] as $key) {
             $value=$input[$key] ?? ($key==='stock_direction'?'both':'import');
             if (!in_array($value,['import','both'],true)) { throw new Failure('invalid_sync_direction'); } $config[$key]=$value;
         }
-        foreach (['customers','orders','publish_imports','export_new_product','export_new_customer','sync_tags','import_media','import_collections'] as $key) { $config[$key]=!empty($input[$key]); }
+        foreach (['customers','orders','publish_imports','export_new_product','export_new_customer','sync_tags','import_media','import_collections','coupons','export_new_coupon','account_proxy'] as $key) { $config[$key]=!empty($input[$key]); }
+        $path=(string)($input['account_proxy_path']??($old['account_proxy_path']??'/apps/inklura-benefits'));
+        if(!preg_match('~^/(apps|a|community|tools)/[a-z0-9-]{1,64}$~D',$path))throw new Failure('invalid_account_proxy_path');$config['account_proxy_path']=$path;
         if ($mode!=='disabled' && ($shop==='' || $location==='' || strlen($config['client_secret'] ?? '')<16 || ($auth==='token' && empty($config['access_token'])) || ($auth==='client_credentials' && empty($config['client_id'])))) { throw new Failure('connection_credentials_required'); }
         return $config;
     }
@@ -133,6 +142,7 @@ final class Admin
         $topics=['PRODUCTS_CREATE','PRODUCTS_UPDATE','PRODUCTS_DELETE','INVENTORY_LEVELS_UPDATE','APP_UNINSTALLED'];
         if (!empty($config['customers'])) { $topics=array_merge($topics,['CUSTOMERS_CREATE','CUSTOMERS_UPDATE','CUSTOMERS_DELETE']); }
         if (!empty($config['orders'])) { $topics=array_merge($topics,['ORDERS_CREATE','ORDERS_UPDATED','ORDERS_PAID','ORDERS_CANCELLED','REFUNDS_CREATE']); }
+        if (!empty($config['coupons'])) { $topics=array_merge($topics,['DISCOUNTS_CREATE','DISCOUNTS_UPDATE','DISCOUNTS_DELETE']); }
         $count=0;
         foreach ($topics as $topic) {
             if (in_array($topic,$existing,true)) { continue; }
@@ -160,7 +170,7 @@ final class Admin
                 } elseif ($action==='subscribe') { self::connector()->check(); $count=self::subscriptions(); $message='Webhooks configurés : '.$count.' nouveau(x).'; }
                 elseif ($action==='run') { self::tick(); $message='Traitement terminé. Consultez le résultat du worker ci-dessous.'; }
                 elseif ($action==='retry') { $repo->retry(absint($input['seq'] ?? 0)); $message='Événement remis en attente ; les contrôles de conflit restent actifs.'; }
-                elseif ($action==='export_product' || $action==='export_customer') {
+                elseif ($action==='export_product' || $action==='export_customer' || $action==='export_coupon') {
                     $kind=substr($action,7);$id=absint($input['native_id'] ?? 0);if ($id<1) { throw new Failure('invalid_export_identity'); }
                     $repo->enqueue($action,'woo:'.$kind.':'.$id);$message='Fiche ajoutée à la file d’export Shopify.';
                 }
@@ -178,15 +188,17 @@ final class Admin
         self::input('client_id','Client ID',$config['client_id'] ?? '');
         self::input('client_secret','Secret client de l’appli','',true); self::input('access_token','Jeton Admin API','',true);
         self::input('location','Emplacement Shopify (ID ou gid://shopify/Location/…)',$config['location'] ?? '');
-        foreach (['catalog_direction'=>'Catalogue','customer_direction'=>'Fiches clients','customer_address_direction'=>'Adresse de facturation / adresse Shopify par défaut','stock_direction'=>'Stock'] as $key=>$label) { self::select($key,$label,$config[$key] ?? ($key==='stock_direction'?'both':'import'),['import'=>'Shopify → WooCommerce','both'=>'Dans les deux sens']); }
-        foreach (['customers'=>'Importer les clients enregistrés','orders'=>'Importer les commandes pour consultation','publish_imports'=>'Publier les nouveaux produits actifs (sinon : brouillon)','sync_tags'=>'Synchroniser les étiquettes produits (sens du catalogue)','import_media'=>'Importer les images Shopify (ajout sans suppression)','import_collections'=>'Importer les collections Shopify en catégories (ajout sans suppression)','export_new_product'=>'Créer les nouveaux produits simples et variables WooCommerce sur Shopify (brouillon)','export_new_customer'=>'Créer les nouveaux clients WooCommerce sur Shopify'] as $key=>$label) {
+        foreach (['catalog_direction'=>'Catalogue','customer_direction'=>'Fiches clients','customer_address_direction'=>'Adresse de facturation / adresse Shopify par défaut','coupon_direction'=>'Codes promotionnels ordinaires','stock_direction'=>'Stock'] as $key=>$label) { self::select($key,$label,$config[$key] ?? ($key==='stock_direction'?'both':'import'),['import'=>'Shopify → WooCommerce','both'=>'Dans les deux sens']); }
+        foreach (['account_proxy'=>'Afficher les avantages KerAwen du client connecté sur Shopify (lecture seule)','coupons'=>'Synchroniser les codes promotionnels ordinaires sans quota (permissions discounts requises)','export_new_coupon'=>'Créer les nouveaux codes WooCommerce compatibles sur Shopify','customers'=>'Importer les clients enregistrés','orders'=>'Importer les commandes pour consultation','publish_imports'=>'Publier les nouveaux produits actifs (sinon : brouillon)','sync_tags'=>'Synchroniser les étiquettes produits (sens du catalogue)','import_media'=>'Importer les images Shopify (ajout sans suppression)','import_collections'=>'Importer les collections Shopify en catégories (ajout sans suppression)','export_new_product'=>'Créer les nouveaux produits simples et variables WooCommerce sur Shopify (brouillon)','export_new_customer'=>'Créer les nouveaux clients WooCommerce sur Shopify'] as $key=>$label) {
             echo '<tr><th>'.esc_html($label).'</th><td><input type="checkbox" name="'.esc_attr($key).'" value="1" '.checked(!empty($config[$key]),true,false).'></td></tr>';
         }
-        echo '</tbody></table><p>Les champs secrets vides conservent la valeur enregistrée. Le secret de l’appli sert aussi à vérifier les webhooks. Le flux « propre organisation » exige une appli installée sur une boutique de cette même organisation.</p><p>Un seul emplacement est synchronisé. La devise et la base de prix HT/TTC doivent correspondre. Le catalogue importe titres, descriptions, options, références, codes-barres et prix. Les modifications simultanées, suppressions et changements de structure sont signalés pour examen. Les noms, e-mail et téléphone des clients liés sont synchronisés. L’adresse Shopify par défaut correspond à la facturation WooCommerce ; son export est configurable séparément. Le carnet d’adresses supplémentaire et l’adresse de livraison WooCommerce restent distincts. L’export de nouvelles fiches exige le mode « dans les deux sens » ; les créations utilisent un identifiant unique, sans rapprochement par e-mail ou référence.</p><p>Coupons, cartes cadeaux, avoirs et fidélité Shopify ne sont pas encore reliés au solde KerAwen. Les nouveaux produits simples et variables peuvent être exportés ; les variantes doivent avoir des options précises, sans valeur « toutes ».</p>';
+        self::input('account_proxy_path','Chemin de la page des avantages Shopify',$config['account_proxy_path']??'/apps/inklura-benefits');
+        echo '</tbody></table><p>Les champs secrets vides conservent la valeur enregistrée. Le secret de l’appli sert aussi à vérifier les webhooks. Le flux « propre organisation » exige une appli installée sur une boutique de cette même organisation.</p><p>Un seul emplacement est synchronisé. La devise et la base de prix HT/TTC doivent correspondre. Le catalogue importe titres, descriptions, options, références, codes-barres et prix. Les modifications simultanées, suppressions et changements de structure sont signalés pour examen. Les noms, e-mail et téléphone des clients liés sont synchronisés. L’adresse Shopify par défaut correspond à la facturation WooCommerce ; son export est configurable séparément. Le carnet d’adresses supplémentaire et l’adresse de livraison WooCommerce restent distincts. L’export de nouvelles fiches exige le mode « dans les deux sens » ; les créations utilisent un identifiant unique, sans rapprochement par e-mail ou référence.</p><p>Les codes promotionnels ordinaires compatibles sont synchronisables séparément : pourcentage, montant fixe panier ou article, tous articles et tous clients, sans quota, sans cumul ni conditions supplémentaires. Une règle devenue incompatible suspend sa copie ; un quota partagé ne doit pas être dupliqué. Les cartes cadeaux, avoirs et points Shopify ne sont pas reliés au solde KerAwen. Les nouveaux produits simples et variables peuvent être exportés ; les variantes doivent avoir des options précises, sans valeur « toutes ».</p>';
+        echo '<p>Proxy Shopify : <code>'.esc_html(rest_url('inklura-sync/v1/shopify/account')).'</code>. Activez le proxy dans votre appli Shopify et configurez le même chemin. Le client connecté ne peut consulter que son propre compte lié ; les soldes sont lus dans KerAwen via Commerce Pro.</p>';
         submit_button('Enregistrer'); echo '</form><p>Webhook : <code>'.esc_html(rest_url('inklura-sync/v1/shopify/webhook')).'</code></p>';
         foreach (['check'=>'Vérifier la connexion','subscribe'=>'Configurer les webhooks','run'=>'Synchroniser un lot'] as $action=>$label) { echo '<form method="post" style="display:inline-block;margin-right:12px">';wp_nonce_field('inklura_shopify_settings');echo '<input type="hidden" name="shopify_action" value="'.esc_attr($action).'">';submit_button($label,'secondary','submit',false);echo '</form>'; }
         echo '<h2>Exporter une fiche existante</h2><p>Choisissez une fiche WooCommerce par son ID natif. Un produit est créé en brouillon sur Shopify ; aucune commande ni paiement n’est créé.</p>';
-        foreach (['export_product'=>'Exporter un produit simple ou variable','export_customer'=>'Exporter un client'] as $action=>$label) { echo '<form method="post" style="display:inline-block;margin-right:12px">';wp_nonce_field('inklura_shopify_settings');echo '<input type="hidden" name="shopify_action" value="'.esc_attr($action).'"><input type="number" min="1" name="native_id" required aria-label="ID WooCommerce"><button class="button">'.esc_html($label).'</button></form>'; }
+        foreach (['export_product'=>'Exporter un produit simple ou variable','export_customer'=>'Exporter un client','export_coupon'=>'Exporter un code promotionnel compatible'] as $action=>$label) { echo '<form method="post" style="display:inline-block;margin-right:12px">';wp_nonce_field('inklura_shopify_settings');echo '<input type="hidden" name="shopify_action" value="'.esc_attr($action).'"><input type="number" min="1" name="native_id" required aria-label="ID WooCommerce"><button class="button">'.esc_html($label).'</button></form>'; }
         $connection=(array)get_option('inklura_shopify_connection',[]);
         if (!empty($connection['locations'])) { echo '<h2>Emplacements disponibles</h2><ul>'; foreach ($connection['locations'] as $location) { echo '<li>'.esc_html($location['name']).' — <code>'.esc_html($location['id']).'</code></li>'; } echo '</ul>'; }
         echo '<h2>Worker</h2><pre>'.esc_html(wp_json_encode(get_option('inklura_shopify_worker',[]),JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre><h2>File Shopify</h2><p>'.esc_html(wp_json_encode($repo->summary())).'</p><table class="widefat"><thead><tr><th>ID</th><th>Type</th><th>Ressource</th><th>État</th><th>Diagnostic</th><th></th></tr></thead><tbody>';

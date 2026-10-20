@@ -55,4 +55,31 @@ foreach ([['status'=>429,'body'=>'','retry_after'=>17],['status'=>503,'body'=>''
 $calls=0;$saved=[];$auth=$cfg+['client_id'=>str_repeat('a',32)];$auth['auth']='client_credentials';$auth['access_token']='';
 $client=new Client($auth,static function($url,$token,$body)use(&$calls){$calls++;if(strpos($url,'/oauth/')!==false){$input=json_decode($body,true);shopify_check($input['grant_type']==='client_credentials','current own-organization grant');return ['status'=>200,'body'=>'{"access_token":"renewed","expires_in":86399}'];}shopify_check($token==='renewed','renewed token used');return ['status'=>200,'body'=>'{"data":{}}'];},static function($token,$expires)use(&$saved){$saved=[$token,$expires];});
 $client->query('{shop{id}}');$client->query('{shop{id}}');shopify_check($calls===3 && $saved[0]==='renewed' && $saved[1]>time()+86000,'token renewed once and persisted');
+require_once __DIR__.'/shopify-fixture.php';
+$promoFixture=new ShopifyFixture();$promoData=['code'=>'fixture-code','type'=>'percent','amount'=>'12.5','starts'=>time()-3600,'expires'=>null,'active'=>true];
+$promoRow=$promoFixture->promotion('gid://shopify/DiscountCodeNode/1',\WD29\Bridge\Shopify\Promotion::input($promoData));
+shopify_check(\WD29\Bridge\Shopify\Promotion::source($promoRow,'EUR')===$promoData,'ordinary promotion round trip');
+foreach(['fixed_cart','fixed_product']as$type){$data=$promoData;$data['type']=$type;$data['amount']='3.5';$row=$promoFixture->promotion('gid://shopify/DiscountCodeNode/1',\WD29\Bridge\Shopify\Promotion::input($data));shopify_check(\WD29\Bridge\Shopify\Promotion::source($row,'EUR')===$data,'fixed promotion semantics');}
+foreach(['quota','once','minimum','subscription','stacking','customer','items','multiple']as$case){$row=$promoRow;$d=&$row['codeDiscount'];
+ if($case==='quota'){$d['usageLimit']=1;$code='shared_discount_quota_needs_authority_review';}
+ elseif($case==='once'){$d['appliesOncePerCustomer']=true;$code='shared_discount_quota_needs_authority_review';}
+ elseif($case==='minimum'){$d['minimumRequirement']=['__typename'=>'DiscountMinimumSubtotal'];$code='discount_eligibility_needs_review';}
+ elseif($case==='subscription'){$d['customerGets']['appliesOnSubscription']=true;$code='discount_eligibility_needs_review';}
+ elseif($case==='stacking'){$d['combinesWith']['orderDiscounts']=true;$code='discount_stacking_needs_review';}
+ elseif($case==='customer'){$d['context']['__typename']='DiscountCustomers';$code='discount_rule_needs_review';}
+ elseif($case==='items'){$d['customerGets']['items']['__typename']='DiscountProducts';$code='discount_rule_needs_review';}
+ else{$d['codes']['nodes'][]=['code'=>'other'];$code='discount_multiple_codes_needs_review';}
+ shopify_reject(static function()use($row){\WD29\Bridge\Shopify\Promotion::source($row,'EUR');},$code);unset($d);
+}
+$proxyConfig=['shop'=>'one.myshopify.com','client_secret'=>str_repeat('fixture-secret-',3),'account_proxy_path'=>'/apps/inklura-benefits'];$proxyTime=time();
+$proxyValues=['extra'=>['1','2'],'shop'=>['one.myshopify.com'],'logged_in_customer_id'=>['42'],'path_prefix'=>['/apps/inklura-benefits'],'timestamp'=>[(string)$proxyTime]];
+$signProxy=static function($values)use($proxyConfig){$chunks=[];$query=[];foreach($values as$key=>$list){$chunks[]=$key.'='.implode(',',$list);foreach($list as$value){$query[]=urlencode($key).'='.urlencode($value);}}sort($chunks,SORT_STRING);$query[]='signature='.hash_hmac('sha256',implode('',$chunks),$proxyConfig['client_secret']);return implode('&',$query);};
+$proxyQuery=$signProxy($proxyValues);
+shopify_check(\WD29\Bridge\Shopify\Account::subject($proxyQuery,$proxyConfig,$proxyTime)==='gid://shopify/Customer/42','proxy sorted query with repeated custom parameters');
+shopify_reject(static function()use($proxyQuery,$proxyConfig,$proxyTime){\WD29\Bridge\Shopify\Account::subject(str_replace('customer_id=42','customer_id=43',$proxyQuery),$proxyConfig,$proxyTime);},'proxy_authentication_failed');
+shopify_reject(static function()use($proxyQuery,$proxyConfig,$proxyTime){\WD29\Bridge\Shopify\Account::subject($proxyQuery,$proxyConfig,$proxyTime+301);},'proxy_authentication_failed');
+shopify_reject(static function()use($proxyQuery,$proxyConfig,$proxyTime){\WD29\Bridge\Shopify\Account::subject($proxyQuery.'&logged_in_customer_id=43',$proxyConfig,$proxyTime);},'proxy_authentication_failed');
+$values=$proxyValues;$values['logged_in_customer_id']=[''];shopify_check(\WD29\Bridge\Shopify\Account::subject($signProxy($values),$proxyConfig,$proxyTime)===null,'anonymous signed proxy has no customer subject');
+$values=$proxyValues;$values['shop']=['other.myshopify.com'];$wrong=$signProxy($values);shopify_reject(static function()use($wrong,$proxyConfig,$proxyTime){\WD29\Bridge\Shopify\Account::subject($wrong,$proxyConfig,$proxyTime);},'proxy_authentication_failed');
+$values=$proxyValues;$values['path_prefix']=['/apps/other'];$wrong=$signProxy($values);shopify_reject(static function()use($wrong,$proxyConfig,$proxyTime){\WD29\Bridge\Shopify\Account::subject($wrong,$proxyConfig,$proxyTime);},'proxy_authentication_failed');
 echo 'PASS Shopify protocol, settings, authentication and conflict contracts: '.$checks." checks\n";

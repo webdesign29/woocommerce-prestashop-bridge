@@ -2,6 +2,7 @@
 /** In-memory Shopify API emulator. Only native Woo/MySQL is real in the native suite. */
 final class ShopifyFixture
 {
+    public $promotions=[],$loseCreatePromotionReply=false;
     public $products=[],$customers=[],$orders=[],$requests=[],$inventoryKeys=[],$loseInventoryReply=false;
     public $shop='one.myshopify.com',$location='gid://shopify/Location/1';
     public $addressCreates=0,$loseAddressReply=false;
@@ -12,10 +13,25 @@ final class ShopifyFixture
             'variants'=>['nodes'=>[['id'=>$variant,'title'=>'Default Title','sku'=>$sku,'barcode'=>'','price'=>'12.5','compareAtPrice'=>null,'taxable'=>false,'selectedOptions'=>[['name'=>'Title','value'=>'Default Title']],
                 'inventoryItem'=>['id'=>$item,'tracked'=>true,'inventoryLevel'=>['quantities'=>[['name'=>'available','quantity'=>$quantity]]]]]],'pageInfo'=>['hasNextPage'=>false]]];
     }
+    public function promotion(string $id,array $input):array
+    {
+        $old=$this->promotions[$id]['codeDiscount']??[];$d=['__typename'=>'DiscountCodeBasic','updatedAt'=>'fixture-stable','title'=>$input['title'],'status'=>'ACTIVE','startsAt'=>$input['startsAt'],'endsAt'=>$input['endsAt'],'usageLimit'=>$input['usageLimit'],'appliesOncePerCustomer'=>$input['appliesOncePerCustomer'],'combinesWith'=>$input['combinesWith'],'context'=>['__typename'=>'DiscountBuyerSelectionAll'],'codes'=>['nodes'=>[['code'=>$input['code']]],'pageInfo'=>['hasNextPage'=>false]],'minimumRequirement'=>null,'tags'=>$input['tags']??($old['tags']??[])];
+        $gets=$input['customerGets'];$value=$gets['value'];
+        if(isset($value['percentage'])){$value=['__typename'=>'DiscountPercentage','percentage'=>$value['percentage']];}else{$v=$value['discountAmount'];$value=['__typename'=>'DiscountAmount','amount'=>['amount'=>$v['amount'],'currencyCode'=>'EUR'],'appliesOnEachItem'=>$v['appliesOnEachItem']];}
+        $d['customerGets']=['appliesOnOneTimePurchase'=>$gets['appliesOnOneTimePurchase'],'appliesOnSubscription'=>$gets['appliesOnSubscription'],'items'=>['__typename'=>'AllDiscountItems'],'value'=>$value];
+        if(strtotime($d['startsAt'])>time())$d['status']='SCHEDULED';elseif($d['endsAt']!==null&&strtotime($d['endsAt'])<=time())$d['status']='EXPIRED';
+        return ['id'=>$id,'codeDiscount'=>$d];
+    }
     public function transport(string $url,string $token,string $body):array
     {
         $input=json_decode($body,true);$query=$input['query'];$v=$input['variables'];$this->requests[]=$input;
-        if (strpos($query,'InkluraDefinitionCreate')!==false) { $this->definitions[$v['definition']['ownerType']]=true;$data=['metafieldDefinitionCreate'=>['createdDefinition'=>['id'=>'fixture-definition'],'userErrors'=>[]]]; }
+        if(strpos($query,'InkluraPromotionPage')!==false){$data=['codeDiscountNodes'=>['nodes'=>array_values($this->promotions),'pageInfo'=>['hasNextPage'=>false,'endCursor'=>null]]];}
+        elseif(strpos($query,'InkluraPromotionLookup')!==false){$found=null;foreach($this->promotions as$p){if(strtolower($p['codeDiscount']['codes']['nodes'][0]['code'])===strtolower($v['code']))$found=$p;}$data=['codeDiscountNodeByCode'=>$found];}
+        elseif(strpos($query,'InkluraPromotionCreate')!==false){$id='gid://shopify/DiscountCodeNode/'.time().random_int(100000,999999);$row=$this->promotion($id,$v['input']);$this->promotions[$id]=$row;$data=['discountCodeBasicCreate'=>['codeDiscountNode'=>$row,'userErrors'=>[]]];if($this->loseCreatePromotionReply){$this->loseCreatePromotionReply=false;return ['status'=>0,'body'=>''];}}
+        elseif(strpos($query,'InkluraPromotionUpdate')!==false){$id=$v['id'];$this->promotions[$id]=$this->promotion($id,$v['input']);$data=['discountCodeBasicUpdate'=>['codeDiscountNode'=>$this->promotions[$id],'userErrors'=>[]]];}
+        elseif(strpos($query,'InkluraPromotionHold')!==false){$this->promotions[$v['id']]['codeDiscount']['endsAt']=gmdate('Y-m-d\TH:i:s\Z');$this->promotions[$v['id']]['codeDiscount']['status']='EXPIRED';$data=['discountCodeDeactivate'=>['codeDiscountNode'=>['id'=>$v['id']],'userErrors'=>[]]];}
+        elseif(strpos($query,'InkluraPromotion(')!==false){$data=['codeDiscountNode'=>$this->promotions[$v['id']]??null];}
+        elseif (strpos($query,'InkluraDefinitionCreate')!==false) { $this->definitions[$v['definition']['ownerType']]=true;$data=['metafieldDefinitionCreate'=>['createdDefinition'=>['id'=>'fixture-definition'],'userErrors'=>[]]]; }
         elseif (strpos($query,'InkluraDefinition(')!==false) { $data=['metafieldDefinitions'=>['nodes'=>isset($this->definitions[$v['owner']])?[['id'=>'fixture-definition','type'=>['name'=>'id']]]:[]]]; }
         elseif (strpos($query,'InkluraProductLookup')!==false) { $key=$v['identifier']['customId']['value'];$data=['productByIdentifier'=>isset($this->customProducts[$key])?$this->products[$this->customProducts[$key]]:null]; }
         elseif (strpos($query,'InkluraProductCreate')!==false) {
@@ -33,7 +49,7 @@ final class ShopifyFixture
         } elseif (strpos($query,'InkluraCustomerLookup')!==false) { $key=$v['identifier']['customId']['value'];$data=['customerByIdentifier'=>isset($this->customCustomers[$key])?$this->customers[$this->customCustomers[$key]]:null]; }
         elseif (strpos($query,'InkluraCustomerCreate')!==false) {
             $p=$v['input'];$key=$v['identifier']['customId']['value'];$id='gid://shopify/Customer/'.time().random_int(100000,999999);$row=['id'=>$id,'firstName'=>$p['firstName'],'lastName'=>$p['lastName'],'defaultEmailAddress'=>['emailAddress'=>$p['email']],'defaultPhoneNumber'=>['phoneNumber'=>$p['phone']],'defaultAddress'=>null];$this->customers[$id]=$row;$this->customCustomers[$key]=$id;$data=['customerSet'=>['customer'=>$row,'userErrors'=>[]]];
-        } elseif (strpos($query,'InkluraConnection')!==false) { $data=['shop'=>['myshopifyDomain'=>$this->shop,'currencyCode'=>'EUR','taxesIncluded'=>false],'currentAppInstallation'=>['accessScopes'=>array_map(static function($s){return ['handle'=>$s];},['write_products','write_inventory','read_locations','write_customers','read_orders'])],'locations'=>['nodes'=>[['id'=>$this->location,'name'=>'Fixture','isActive'=>true]],'pageInfo'=>['hasNextPage'=>false]]]; }
+        } elseif (strpos($query,'InkluraConnection')!==false) { $data=['shop'=>['myshopifyDomain'=>$this->shop,'currencyCode'=>'EUR','taxesIncluded'=>false],'currentAppInstallation'=>['accessScopes'=>array_map(static function($s){return ['handle'=>$s];},['write_products','write_inventory','read_locations','write_customers','read_orders','write_discounts'])],'locations'=>['nodes'=>[['id'=>$this->location,'name'=>'Fixture','isActive'=>true]],'pageInfo'=>['hasNextPage'=>false]]]; }
         elseif (strpos($query,'InkluraPage')!==false) {
             $key=strpos($query,'products(')!==false?'products':(strpos($query,'customers(')!==false?'customers':'orders');$rows=$this->$key;
             $data=[$key=>['nodes'=>array_map(static function($r){return ['id'=>$r['id'],'updatedAt'=>$r['updatedAt']??'fixture-stable'];},array_values($rows)),'pageInfo'=>['hasNextPage'=>false,'endCursor'=>null]]];

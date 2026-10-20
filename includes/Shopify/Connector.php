@@ -5,6 +5,7 @@ final class Connector
 {
     use Exports;
     use Catalog;
+    use Promotions;
     public $repo;
     private $api;
     private $native;
@@ -18,6 +19,8 @@ final class Connector
         $required = ['read_products','read_inventory','read_locations'];
         if (!empty($this->config['customers'])) { $required[]='read_customers'; }
         if (!empty($this->config['orders'])) { $required[]='read_orders'; }
+        if (!empty($this->config['coupons'])) { $required[]='read_discounts';if(($this->config['coupon_direction']??'import')==='both')$required[]='write_discounts'; }
+        if (!empty($this->config['account_proxy'])) { $required[]='write_app_proxy'; }
         if (($this->config['catalog_direction'] ?? 'import') === 'both') { $required[]='write_products'; }
         if (($this->config['customer_direction'] ?? 'import') === 'both' && !empty($this->config['customers'])) { $required[]='write_customers'; }
         if (($this->config['stock_direction'] ?? 'both') === 'both') { $required[]='write_inventory'; }
@@ -45,6 +48,11 @@ final class Connector
             }
             $cursors[$kind] = $page['pageInfo']['hasNextPage'] ? $page['pageInfo']['endCursor'] : null;
         }
+        if(!empty($this->config['coupons'])){
+            $data=$this->api->query('query InkluraPromotionPage($after:String){codeDiscountNodes(first:10,after:$after){nodes{id codeDiscount{__typename ... on DiscountCodeBasic{updatedAt}}}pageInfo{hasNextPage endCursor}}}',['after'=>$cursors['coupon']??null]);$page=$data['codeDiscountNodes']??null;if(!is_array($page))throw new Failure('shopify_invalid_page');
+            foreach($page['nodes']as$row){$remote=Client::gid('DiscountCodeNode',$row['id']);$map=$this->repo->map('coupon',$remote);$local=null;if($map){try{$local=$this->native->coupon((int)$map['local_id']);}catch(\Throwable $e){$local=['needs_review'=>true];}}$signature=Model::hash(['source'=>$row['codeDiscount'],'local'=>$local,'sweep'=>(int)floor(time()/21600)]);$key='coupon:'.$remote;if(($cursors['_seen'][$key]??'')!==$signature){$this->repo->enqueue('coupon',$remote);$cursors['_seen'][$key]=$signature;}}
+            $cursors['coupon']=$page['pageInfo']['hasNextPage']?$page['pageInfo']['endCursor']:null;
+        }
         return $cursors;
     }
     private function pollSignature(string $kind,array $row):string
@@ -71,12 +79,14 @@ final class Connector
         if (in_array($topic,['products/create','products/update','products/delete'],true)) { $kind=$topic==='products/delete'?'product_deleted':'product'; $type='Product'; }
         elseif (!empty($this->config['customers']) && in_array($topic,['customers/create','customers/update','customers/delete'],true)) { $kind=$topic==='customers/delete'?'customer_deleted':'customer'; $type='Customer'; }
         elseif (!empty($this->config['orders']) && in_array($topic,['orders/create','orders/updated','orders/paid','orders/cancelled'],true)) { $kind='order'; $type='Order'; }
+        elseif (!empty($this->config['coupons']) && in_array($topic,['discounts/create','discounts/update','discounts/delete'],true)) { $kind=$topic==='discounts/delete'?'coupon_deleted':'coupon';$type='DiscountCodeNode'; }
         elseif ($topic==='refunds/create' && !empty($this->config['orders'])) { $kind='order'; $type='Order'; $value['id']=$value['order_id'] ?? null; unset($value['admin_graphql_api_id']); }
         elseif ($topic==='inventory_levels/update') {
             if (Client::gid('Location',$value['location_id'] ?? '') !== Client::gid('Location',$this->config['location'] ?? '')) { return; }
             $kind='inventory'; $type='InventoryItem'; $value['id']=$value['inventory_item_id'] ?? null; unset($value['admin_graphql_api_id']);
         }
         if ($kind===null) { return; }
+        if($type==='DiscountCodeNode' && strpos((string)($value['admin_graphql_api_id']??''),'gid://shopify/DiscountAutomaticNode/')===0){$type='DiscountAutomaticNode';$kind='discount_unsupported';}
         $remote=Client::gid($type,$value['admin_graphql_api_id'] ?? $value['id'] ?? '');
         if ($kind==='inventory') {
             // Every path to one product shares its queue order, including retries with an unfinished intent.
@@ -111,11 +121,18 @@ final class Connector
             $this->export($nativeKind,(int)$match[1],$job); return;
         }
         if ($kind==='product_deleted' || $kind==='customer_deleted') { throw new Failure('source_deletion_needs_review'); }
+        if($kind==='discount_unsupported')throw new Failure('automatic_discount_needs_review');
+        if($kind==='coupon_deleted'){
+            if(!empty($this->config['coupons']) && ($this->config['mode']??'')==='live' && ($map=$this->repo->map('coupon',$remote)))$this->native->holdCoupon((int)$map['local_id'],$remote,'source_discount_deleted_needs_review');
+            throw new Failure('source_discount_deleted_needs_review');
+        }
         if ($kind==='inventory') {
             $map=$this->repo->sql("SELECT * FROM {s}map WHERE kind='variant' AND inventory_id=?",[$remote])[0] ?? null;
             if (!$map) { return; } $kind='product'; $remote=$map['parent_id'];
         }
         if ($kind==='product') { $this->product($remote,$job); }
+        elseif ($kind==='export_coupon') {if(!preg_match('/^woo:coupon:([1-9][0-9]{0,14})$/D',$remote,$match))throw new Failure('invalid_export_identity');$this->exportPromotion((int)$match[1],$job);}
+        elseif ($kind==='coupon') { $this->promotion($remote); }
         elseif ($kind==='customer') { if (!empty($this->config['customers'])) { $this->customer($remote); } }
         elseif ($kind==='order') { if (!empty($this->config['orders'])) { $this->order($remote); } }
     }
