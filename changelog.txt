@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-10-20 - version 0.8.2
+* Verify product-update error fields and synchronize taxable flags without inferring VAT rates.
+
 2026-10-20 - version 0.8.1
 * Match the verified Shopify 2026-10 inventory comparison input without discarding pending retries.
 

@@ -1,4 +1,8 @@
-# 0.8.1 — 2026-10-20
+# 0.8.2 — 2026-10-20
+
+- Request only supported ProductUpdate UserError fields. Preserve native taxable/exempt flags on export and import, and reconcile flag-only changes separately from catalogue prices.
+
+## 0.8.1 — 2026-10-20
 
 - Use Shopify 2026-10 `changeFromQuantity` and `CHANGE_FROM_QUANTITY_STALE` for inventory comparisons, verified against the live store schema. Preserve pending intent keys and original counts when retrying.
 

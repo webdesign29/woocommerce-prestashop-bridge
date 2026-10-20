@@ -4,7 +4,7 @@ namespace WD29\Bridge\Shopify;
 /** Explicit supported field projections; marketing consent and balances are never inferred. */
 final class Model
 {
-    const PRODUCT_FIELDS = 'id title descriptionHtml status vendor tags options { name values } variants(first:100) { nodes { id title sku barcode price compareAtPrice selectedOptions { name value } inventoryItem { id tracked inventoryLevel(locationId:$location) { quantities(names:["available"]) { name quantity } } } } pageInfo { hasNextPage } }';
+    const PRODUCT_FIELDS = 'id title descriptionHtml status vendor tags options { name values } variants(first:100) { nodes { id title sku barcode price compareAtPrice taxable selectedOptions { name value } inventoryItem { id tracked inventoryLevel(locationId:$location) { quantities(names:["available"]) { name quantity } } } } pageInfo { hasNextPage } }';
     const CUSTOMER_FIELDS = 'id firstName lastName defaultEmailAddress { emailAddress } defaultPhoneNumber { phoneNumber } defaultAddress { firstName lastName company address1 address2 city zip countryCodeV2 provinceCode phone }';
     const ORDER_FIELDS = 'id name createdAt cancelledAt displayFinancialStatus displayFulfillmentStatus currencyCode taxesIncluded customer { id } billingAddress { firstName lastName company address1 address2 city zip countryCodeV2 provinceCode phone } shippingAddress { firstName lastName company address1 address2 city zip countryCodeV2 provinceCode phone } email totalPriceSet { shopMoney { amount currencyCode } } totalTaxSet { shopMoney { amount currencyCode } } totalRefundedSet { shopMoney { amount currencyCode } } shippingLines(first:20) { nodes { title discountedPriceSet { shopMoney { amount currencyCode } } taxLines { rate title priceSet { shopMoney { amount currencyCode } } } } pageInfo { hasNextPage } } lineItems(first:100) { nodes { id name quantity variant { id product { id } } discountedTotalSet { shopMoney { amount currencyCode } } taxLines { rate title priceSet { shopMoney { amount currencyCode } } } } pageInfo { hasNextPage } }';
 
@@ -42,6 +42,8 @@ final class Model
                 'price'=>self::money($v['price']), 'compare_at'=>$v['compareAtPrice'] === null ? '' : self::money($v['compareAtPrice']), 'attributes'=>$attrs];
         }
         if (!$variants) { throw new Failure('product_without_variants'); }
+        $taxFlags=array_unique(array_map(static function($v){return !empty($v['taxable'])?1:0;},$row['variants']['nodes']));
+        if(count($taxFlags)>1)throw new Failure('mixed_variant_taxability_needs_review');
         return ['title'=>(string)$row['title'], 'description'=>(string)$row['descriptionHtml'], 'status'=>(string)$row['status'],
             'variants'=>$variants];
     }

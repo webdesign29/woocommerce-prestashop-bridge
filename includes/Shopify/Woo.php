@@ -46,7 +46,7 @@ final class Woo
         $old = $map ? $repo->sql("SELECT remote_id FROM {s}map WHERE kind='variant' AND parent_id=?", [$row['id']]) : [];
         foreach ($old as $variant) { if (!in_array($variant['remote_id'],array_column($data['variants'],'id'),true)) { throw new Failure('variant_removal_needs_review'); } }
         $p->set_name($data['title']); $p->set_description(wp_kses_post($data['description']));
-        if (!$id) { $p->set_status(!empty($config['publish_imports']) && $data['status']==='ACTIVE' ? 'publish' : 'draft'); }
+        if (!$id) { $p->set_status(!empty($config['publish_imports']) && $data['status']==='ACTIVE' ? 'publish' : 'draft'); $p->set_tax_status(!empty($row['variants']['nodes'][0]['taxable'])?'taxable':'none'); }
         elseif ($data['status'] !== 'ACTIVE') { $p->set_status('draft'); }
         $p->update_meta_data('_inklura_shopify_gid',$row['id']);
         if (!$simple) {
@@ -68,6 +68,7 @@ final class Woo
                 $v->set_attributes($attrs); $v->update_meta_data('_inklura_shopify_options',$dataVariant['attributes']);
             }
             $v->set_sku($dataVariant['sku']); $v->set_global_unique_id($dataVariant['barcode']);
+            if (!$vm) { $v->set_tax_status(!empty($source['taxable'])?'taxable':'none'); }
             $v->set_regular_price($dataVariant['compare_at'] !== '' ? $dataVariant['compare_at'] : $dataVariant['price']);
             $v->set_sale_price($dataVariant['compare_at'] !== '' ? $dataVariant['price'] : '');
             $v->set_price($dataVariant['price']); $v->set_date_on_sale_from(null); $v->set_date_on_sale_to(null);
@@ -140,6 +141,8 @@ final class Woo
         if ($known!=='' && $known!==$remote) { throw new Failure('native_customer_identity_changed'); }
         update_user_meta($id,'_inklura_shopify_gid',$remote);
     }
+    public function taxable(int $id):bool { $p=wc_get_product($id);if(!$p)throw new Failure('native_product_missing');return $p->get_tax_status('edit')==='taxable'; }
+    public function setTaxable(int $id,bool $taxable):void { $p=wc_get_product($id);if(!$p)throw new Failure('native_product_missing');if($p->is_type('variation')){$p=wc_get_product($p->get_parent_id());if(!$p)throw new Failure('native_product_missing');}$p->set_tax_status($taxable?'taxable':'none');$p->save(); }
     public function exportProduct(int $id):array
     {
         $p=wc_get_product($id);
@@ -148,6 +151,6 @@ final class Woo
         return ['title'=>$p->get_name('edit'),'descriptionHtml'=>$p->get_description('edit'),'status'=>'DRAFT','native_quantity'=>$quantity,
             'productOptions'=>[['name'=>'Title','values'=>[['name'=>'Default Title']]]],
             'variants'=>[['optionValues'=>[['optionName'=>'Title','name'=>'Default Title']],'price'=>$sale!==''?Model::money($sale):$regular,'compareAtPrice'=>$sale!==''?$regular:null,
-                'barcode'=>(string)$p->get_global_unique_id('edit'),'inventoryItem'=>['sku'=>(string)$p->get_sku('edit'),'tracked'=>$quantity!==null]]]];
+                'barcode'=>(string)$p->get_global_unique_id('edit'),'taxable'=>$p->get_tax_status('edit')==='taxable','inventoryItem'=>['sku'=>(string)$p->get_sku('edit'),'tracked'=>$quantity!==null]]]];
     }
 }

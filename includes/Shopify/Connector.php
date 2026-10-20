@@ -35,13 +35,30 @@ final class Connector
     {
         foreach (['product'=>'products','customer'=>'customers','order'=>'orders'] as $kind=>$connection) {
             if (($kind==='customer' && empty($this->config['customers'])) || ($kind==='order' && empty($this->config['orders']))) { continue; }
-            $data=$this->api->query('query InkluraPage($after:String) { '.$connection.'(first:10,after:$after,sortKey:ID) { nodes { id } pageInfo { hasNextPage endCursor } } }',['after'=>$cursors[$kind] ?? null]);
+            $data=$this->api->query('query InkluraPage($after:String) { '.$connection.'(first:10,after:$after,sortKey:ID) { nodes { id updatedAt } pageInfo { hasNextPage endCursor } } }',['after'=>$cursors[$kind] ?? null]);
             $page=$data[$connection] ?? null;
             if (!is_array($page) || !isset($page['pageInfo']['hasNextPage'])) { throw new Failure('shopify_invalid_page'); }
-            foreach ($page['nodes'] as $row) { $this->repo->enqueue($kind,Client::gid(ucfirst($kind),$row['id'])); }
+            foreach ($page['nodes'] as $row) {
+                $remote=Client::gid(ucfirst($kind),$row['id']);$signature=$this->pollSignature($kind,$row);$seenKey=$kind.':'.$remote;
+                if(($cursors['_seen'][$seenKey]??'')!==$signature){$this->repo->enqueue($kind,$remote);$cursors['_seen'][$seenKey]=$signature;}
+            }
             $cursors[$kind] = $page['pageInfo']['hasNextPage'] ? $page['pageInfo']['endCursor'] : null;
         }
         return $cursors;
+    }
+    private function pollSignature(string $kind,array $row):string
+    {
+        $local=null;$map=$this->repo->map($kind,$row['id']);
+        if($map){
+            try{
+                if($kind==='product'){
+                    $local=$this->native->product((int)$map['local_id'],$this->repo);$local['inventory']=[];
+                    foreach($this->repo->sql("SELECT * FROM {s}map WHERE kind='variant' AND parent_id=? ORDER BY remote_id",[$row['id']]) as $variant){$local['inventory'][]=['id'=>$variant['remote_id'],'quantity'=>$this->native->quantity((int)$variant['local_id']),'taxable'=>$this->native->taxable((int)$variant['local_id'])];}
+                }elseif($kind==='customer'){$local=$this->native->customer((int)$map['local_id']);}
+            }catch(\Throwable $error){$local=['unavailable'=>true];}
+        }
+        // A periodic full check also covers inventory integrations that fail to advance product.updatedAt.
+        return Model::hash(['updated_at'=>$row['updatedAt']??'','local'=>$local,'sweep'=>$kind==='product'?(int)floor(time()/21600):0]);
     }
     public function webhook(string $body, array $headers): void
     {
@@ -112,6 +129,8 @@ final class Connector
         usort($data['variants'],static function($a,$b){return strcmp($a['id'],$b['id']);});
         $map=$this->repo->map('product',$remote);
         if (($this->config['mode'] ?? '')!=='live') { return; }
+        $taxesReady=[];
+        if ($map) { foreach ($row['variants']['nodes'] as $variant) { if ($this->repo->map('variant',$variant['id'])) { $this->taxes($variant); $taxesReady[$variant['id']]=true; } } }
         if (!$map) {
             $this->repo->sql('START TRANSACTION');
             try {
@@ -130,16 +149,32 @@ final class Connector
                 } catch (\Throwable $error) { $this->repo->sql('ROLLBACK'); throw $error; }
             } elseif ($direction==='push') {
                 // Updating a list through productSet would remove missing variants. Use ID-only bulk updates.
-                $this->api->mutation('productUpdate','mutation InkluraProductUpdate($product:ProductUpdateInput!) { productUpdate(product:$product) { product { id } userErrors { code field message } } }',
+                $this->api->mutation('productUpdate','mutation InkluraProductUpdate($product:ProductUpdateInput!) { productUpdate(product:$product) { product { id } userErrors { field message } } }',
                     ['product'=>['id'=>$remote,'title'=>$local['title'],'descriptionHtml'=>$local['description']]]);
                 $variants=[];
-                foreach ($local['variants'] as $variant) { $variants[]=['id'=>$variant['id'],'price'=>$variant['price'],'compareAtPrice'=>$variant['compare_at']!==''?$variant['compare_at']:null,'barcode'=>$variant['barcode'],'inventoryItem'=>['sku'=>$variant['sku']]]; }
+                foreach ($local['variants'] as $variant) { $vm=$this->repo->map('variant',$variant['id']);$variants[]=['id'=>$variant['id'],'price'=>$variant['price'],'compareAtPrice'=>$variant['compare_at']!==''?$variant['compare_at']:null,'barcode'=>$variant['barcode'],'taxable'=>$this->native->taxable((int)$vm['local_id']),'inventoryItem'=>['sku'=>$variant['sku']]]; }
                 $this->api->mutation('productVariantsBulkUpdate','mutation InkluraVariantUpdate($id:ID!,$variants:[ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId:$id,variants:$variants,allowPartialUpdates:false) { productVariants { id } userErrors { code field message } } }',['id'=>$remote,'variants'=>$variants]);
-                $fresh=Model::product($this->productRow($remote)); usort($fresh['variants'],static function($a,$b){return strcmp($a['id'],$b['id']);});
+                $row=$this->productRow($remote); $fresh=Model::product($row); usort($fresh['variants'],static function($a,$b){return strcmp($a['id'],$b['id']);});
                 $this->repo->hashes('product',$remote,$local,$fresh);
             }
         }
-        foreach ($row['variants']['nodes'] as $variant) { $this->inventory($variant,$job); }
+        foreach ($row['variants']['nodes'] as $variant) { if(!isset($taxesReady[$variant['id']])){$this->taxes($variant);} $this->inventory($variant,$job); }
+    }
+    private function taxes(array $variant):void
+    {
+        $map=$this->repo->map('variant',$variant['id']);if(!$map)throw new Failure('variant_mapping_missing');
+        $local=$this->native->taxable((int)$map['local_id']);$remote=(bool)$variant['taxable'];
+        $localData=['taxable'=>$local];$remoteData=['taxable'=>$remote];
+        if($local!==$remote){
+            if($map['local_hash']==='' || $map['remote_hash']==='')throw new Failure('taxability_mapping_needs_review');
+            $direction=Model::direction(Model::hash($localData),Model::hash($remoteData),$map);
+            if($direction==='push'){
+                if(($this->config['catalog_direction']??'import')!=='both')throw new Failure('native_taxability_edit_needs_review');
+                $this->api->mutation('productVariantsBulkUpdate','mutation InkluraVariantTax($id:ID!,$variants:[ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId:$id,variants:$variants,allowPartialUpdates:false) { productVariants { id } userErrors { field message } } }',['id'=>$map['parent_id'],'variants'=>[['id'=>$variant['id'],'taxable'=>$local]]]);$remoteData=$localData;
+            }elseif($direction==='pull'){$this->native->setTaxable((int)$map['local_id'],$remote);$localData=$remoteData;}
+            else throw new Failure('taxability_mapping_needs_review');
+        }
+        $this->repo->hashes('variant',$variant['id'],$localData,$remoteData);
     }
     private function inventory(array $variant, array $job): void
     {
