@@ -68,7 +68,7 @@ final class Client
         if (!is_array($result)) { throw new Failure('shopify_invalid_response'); }
         if (!empty($result['userErrors'])) {
             $codes = array_column($result['userErrors'], 'code');
-            if (in_array('COMPARE_QUANTITY_STALE', $codes, true)) { throw new Failure('inventory_compare_conflict'); }
+            if (in_array('CHANGE_FROM_QUANTITY_STALE', $codes, true) || in_array('COMPARE_QUANTITY_STALE', $codes, true)) { throw new Failure('inventory_compare_conflict'); }
             throw new Failure('shopify_validation_error');
         }
         return $result;

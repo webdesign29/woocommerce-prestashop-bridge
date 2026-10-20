@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-10-20 - version 0.8.1
+* Match the verified Shopify 2026-10 inventory comparison input without discarding pending retries.
+
 2026-10-20 - version 0.8.0
 * Shopify connection, durable recovery, products, customers, stock movements and consultation order copies.
 

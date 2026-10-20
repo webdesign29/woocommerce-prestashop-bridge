@@ -59,6 +59,12 @@ final class Connector
         }
         if ($kind===null) { return; }
         $remote=Client::gid($type,$value['admin_graphql_api_id'] ?? $value['id'] ?? '');
+        if ($kind==='inventory') {
+            // Every path to one product shares its queue order, including retries with an unfinished intent.
+            $variant=$this->repo->sql("SELECT parent_id FROM {s}map WHERE kind='variant' AND inventory_id=?",[$remote])[0] ?? null;
+            if (!$variant) { return; } // The product scan recovers stock for not-yet-mapped products.
+            $kind='product'; $remote=$variant['parent_id'];
+        }
         $this->repo->enqueue($kind,$remote,'webhook:'.$headers['id']);
     }
     public function work(): int
@@ -171,7 +177,7 @@ final class Connector
     {
         $this->api->mutation('inventorySetQuantities','mutation InkluraInventory($input:InventorySetQuantitiesInput!,$key:String!) { inventorySetQuantities(input:$input) @idempotent(key:$key) { inventoryAdjustmentGroup { referenceDocumentUri } userErrors { code field message } } }',[
             'key'=>$intent['key'],'input'=>['name'=>'available','reason'=>'correction','referenceDocumentUri'=>'inklura-sync://inventory/'.$intent['key'],
-                'quantities'=>[['inventoryItemId'=>$intent['item'],'locationId'=>$intent['location'],'quantity'=>$intent['target'],'compareQuantity'=>$intent['before']]]]]);
+                'quantities'=>[['inventoryItemId'=>$intent['item'],'locationId'=>$intent['location'],'quantity'=>$intent['target'],'changeFromQuantity'=>$intent['before']]]]]);
     }
     private function customer(string $remote): void
     {

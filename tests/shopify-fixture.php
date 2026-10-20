@@ -39,11 +39,11 @@ final class ShopifyFixture
         } elseif (strpos($query,'InkluraCustomer(')!==false) { $data=['customer'=>$this->customers[$v['id']] ?? null]; }
         elseif (strpos($query,'InkluraOrder(')!==false) { $data=['order'=>$this->orders[$v['id']] ?? null]; }
         elseif (strpos($query,'InkluraInventory(')!==false) {
-            $key=$v['key'];$change=$v['input']['quantities'][0];
+            $key=$v['key'];$change=$v['input']['quantities'][0];if(!array_key_exists('changeFromQuantity',$change) || array_key_exists('compareQuantity',$change))throw new RuntimeException('2026-10 stock input contract mismatch');
             if(isset($this->inventoryKeys[$key])){$data=$this->inventoryKeys[$key];}
             else {
                 $errors=[];$found=false;
-                foreach($this->products as &$product){foreach($product['variants']['nodes'] as &$variant){if($variant['inventoryItem']['id']!==$change['inventoryItemId'])continue;$found=true;$q=&$variant['inventoryItem']['inventoryLevel']['quantities'][0]['quantity'];if($q!==$change['compareQuantity']){$errors[]=['code'=>'COMPARE_QUANTITY_STALE','field'=>['input'],'message'=>'Quantity changed'];}else{$q=$change['quantity'];}}unset($variant);}unset($product);
+                foreach($this->products as &$product){foreach($product['variants']['nodes'] as &$variant){if($variant['inventoryItem']['id']!==$change['inventoryItemId'])continue;$found=true;$q=&$variant['inventoryItem']['inventoryLevel']['quantities'][0]['quantity'];if($q!==$change['changeFromQuantity']){$errors[]=['code'=>'CHANGE_FROM_QUANTITY_STALE','field'=>['input'],'message'=>'Quantity changed'];}else{$q=$change['quantity'];}}unset($variant);}unset($product);
                 if(!$found)throw new RuntimeException('Fixture inventory item missing');$data=['inventorySetQuantities'=>['inventoryAdjustmentGroup'=>['referenceDocumentUri'=>$v['input']['referenceDocumentUri']],'userErrors'=>$errors]];$this->inventoryKeys[$key]=$data;
                 if($this->loseInventoryReply){$this->loseInventoryReply=false;return ['status'=>0,'body'=>''];}
             }

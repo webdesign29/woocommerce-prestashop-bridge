@@ -1,4 +1,8 @@
-# 0.8.0 — 2026-10-20
+# 0.8.1 — 2026-10-20
+
+- Use Shopify 2026-10 `changeFromQuantity` and `CHANGE_FROM_QUANTITY_STALE` for inventory comparisons, verified against the live store schema. Preserve pending intent keys and original counts when retrying.
+
+## 0.8.0 — 2026-10-20
 
 - Add an independent Shopify GraphQL connection, durable webhook queue, audit/live modes, native WooCommerce catalogue/customer imports and mapped updates in both directions.
 - Add unique-ID creation of simple Woo products and customers on Shopify, explicit or opt-in automatic. Exported products remain drafts.

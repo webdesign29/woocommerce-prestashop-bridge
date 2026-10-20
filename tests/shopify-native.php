@@ -36,7 +36,7 @@ try {
     $fixture->products[$pid]['variants']['nodes'][0]['inventoryItem']['inventoryLevel']['quantities'][0]['quantity']=8;
     $repo->enqueue('product',$pid);$connector->work();native_check($native->quantity($p->get_id())===8,'Shopify stock movement not imported');
     wc_update_product_stock($p->get_id(),6,'set');$repo->enqueue('product',$pid);$connector->work();native_check($fixture->products[$pid]['variants']['nodes'][0]['inventoryItem']['inventoryLevel']['quantities'][0]['quantity']===6,'Woo stock not exported');
-    $last=end($fixture->requests);native_check(isset($last['variables']['key']) && strpos($last['query'],'@idempotent(key:$key)')!==false,'inventory lacks durable idempotency');native_check($last['variables']['input']['quantities'][0]['compareQuantity']===8,'inventory lacks compare-and-set');
+    $last=end($fixture->requests);native_check(isset($last['variables']['key']) && strpos($last['query'],'@idempotent(key:$key)')!==false,'inventory lacks durable idempotency');native_check($last['variables']['input']['quantities'][0]['changeFromQuantity']===8,'inventory lacks compare-and-set');
     wc_update_product_stock($p->get_id(),5,'set');$fixture->loseInventoryReply=true;$repo->enqueue('product',$pid);$connector->work();
     $lost=$repo->sql("SELECT * FROM {s}queue WHERE remote_id=? ORDER BY seq DESC LIMIT 1",[$pid])[0];native_check($lost['state']==='pending' && $lost['error']==='shopify_unavailable','ambiguous reply not deferred');
     native_check($fixture->products[$pid]['variants']['nodes'][0]['inventoryItem']['inventoryLevel']['quantities'][0]['quantity']===5,'fixture did not commit lost reply');

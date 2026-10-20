@@ -4,7 +4,7 @@ Requires at least: 6.5
 Tested up to: 7.1.3
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 0.8.0
+Stable tag: 0.8.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -47,7 +47,11 @@ The direct-sale edition sends its license key, platform, local store URL, config
 
 == Changelog ==
 
-= 0.8.0 =
+= 0.8.1 =
+* Correct the live-verified Shopify inventory comparison contract.
+
+
+= 0.8.1 =
 * Add Shopify connection with its own queue, inventory retry protection and native WooCommerce records.
 
 
