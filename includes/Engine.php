@@ -356,6 +356,16 @@ final class Engine
         $key = $event['record_key'];
         $kind = $event['kind'];
         $stockLock = null;
+        $catalogLock = null;
+        // Use the capture lock before opening a transaction so a concurrent native edit
+        // cannot be captured between accepting the winning import and retiring its loser.
+        if ($kind === 'product' && ($known = $this->mapping($key))) {
+            $catalogLock = 'wd29_capture_' . sha1($this->table . 'product:' . $known['local_id']);
+            if ((int) ($this->sql('SELECT GET_LOCK(?,5) AS acquired', [$catalogLock])[0]['acquired'] ?? 0) !== 1) {
+                $this->fail($event, new \RuntimeException('Record capture is busy.'));
+                return;
+            }
+        }
         $this->sql('START TRANSACTION');
         try {
             $payload = json_decode($event['payload'], true, 64, JSON_THROW_ON_ERROR);
@@ -437,6 +447,12 @@ final class Engine
                     $native = $kind === 'customer' ? $this->customer($id) : ($kind === 'product' ? $this->adapter->product($id) : $this->adapter->order($id));
                     $nativeHash = $kind === 'product' ? self::catalogHash($native) : Protocol::fingerprint($native);
                     $this->sql('UPDATE {b}map SET fingerprint=?,local_hash=? WHERE record_key=?', [$hash, $nativeHash, $key]);
+                    if ($kind === 'product') {
+                        // These snapshots describe the native version just replaced by the
+                        // accepted import. Sending one afterward would silently restore the
+                        // losing version on the peer. Retain history and all stock/order work.
+                        $this->sql("UPDATE {b}queue SET state='ignored',error='Superseded by accepted incoming catalog.' WHERE direction='out' AND kind='product' AND record_key=? AND state IN ('pending','failed','conflict')", [$key]);
+                    }
                 }
             }
             $this->sql("UPDATE {b}queue SET state='applied',error='' WHERE seq=?", [$event['seq']]);
@@ -448,6 +464,7 @@ final class Engine
         } finally {
             $this->catalogApplying = $this->orderApplying = $this->stockApplying = false;
             if ($stockLock !== null) { $this->sql('SELECT RELEASE_LOCK(?)', [$stockLock]); }
+            if ($catalogLock !== null) { $this->sql('SELECT RELEASE_LOCK(?)', [$catalogLock]); }
         }
     }
 

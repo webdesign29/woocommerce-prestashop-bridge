@@ -1,3 +1,8 @@
+## 0.7.5
+
+- Un import de catalogue accepté remplace aussi les anciens instantanés sortants de la même fiche, afin qu’un ancien prix ne reparte pas après une reprise fiscale ou une décision de priorité. Les événements de stock, commandes et autres produits restent conservés.
+- Import et capture de produit partagent le verrou de capture. Régressions dans les deux sens : priorité distante/locale, conflit à examiner, échec natif, doublon et rejeu.
+
 ## 0.7.4
 
 - WooCommerce : la reprise des échanges fiscaux conserve le résultat natif de la base de données. Une suppression de taux de TVA ne renvoie plus une fausse erreur HTTP 500 quand la file de reprise ne modifie aucune ligne. Les erreurs du connecteur ne font pas échouer les opérations fiscales natives.
