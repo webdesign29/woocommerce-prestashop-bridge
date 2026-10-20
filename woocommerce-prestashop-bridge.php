@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Inklura Sync
- * Description: Synchronisation WooCommerce ↔ PrestaShop : catalogue, stocks, commandes et clients.
- * Version: 0.7.11
+ * Description: Synchronisation WooCommerce, PrestaShop et Shopify : catalogue, stocks, commandes et clients.
+ * Version: 0.8.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -37,7 +37,7 @@ unset($wd29_other_connector);
 // Keep function declarations conditional too: PHP registers unconditional
 // declarations before an early return, which would collide with an older edition.
 if (!defined('WD29_BRIDGE_VERSION')) {
-define('WD29_BRIDGE_VERSION', '0.7.11');
+define('WD29_BRIDGE_VERSION', '0.8.0');
 require_once __DIR__ . '/includes/Protocol.php';
 require_once __DIR__ . '/includes/AdminInput.php';
 require_once __DIR__ . '/includes/Licence.php';
@@ -61,6 +61,8 @@ require_once __DIR__ . '/includes/Gallery.php';
 require_once __DIR__ . '/includes/DiagnosticsAdmin.php';
 require_once __DIR__ . '/includes/ActionsAdmin.php';
 require_once __DIR__ . '/includes/WooAdapter.php';
+require_once __DIR__ . '/includes/Shopify/Admin.php';
+\WD29\Bridge\Shopify\Admin::register();
 require_once __DIR__ . '/includes/CustomFields.php';
 require_once __DIR__ . '/includes/CustomFieldsAdmin.php';
 // Both storage modes pass the native Woo integration suite. Synchronization

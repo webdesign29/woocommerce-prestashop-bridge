@@ -1,0 +1,206 @@
+<?php
+namespace WD29\Bridge\Shopify;
+
+final class Connector
+{
+    use Exports;
+    public $repo;
+    private $api;
+    private $native;
+    private $config;
+    public function __construct(Repository $repo, Client $api, $native, array $config) { $this->repo=$repo; $this->api=$api; $this->native=$native; $this->config=$config; }
+    public function check(bool $requireLocation = true): array
+    {
+        $value = $this->api->query('query InkluraConnection { shop { myshopifyDomain currencyCode taxesIncluded } currentAppInstallation { accessScopes { handle } } locations(first:100) { nodes { id name isActive } pageInfo { hasNextPage } } }');
+        if (($value['shop']['myshopifyDomain'] ?? '') !== Client::shop($this->config['shop'] ?? '')) { throw new Failure('shop_identity_mismatch'); }
+        $scopes = array_column($value['currentAppInstallation']['accessScopes'] ?? [],'handle');
+        $required = ['read_products','read_inventory','read_locations'];
+        if (!empty($this->config['customers'])) { $required[]='read_customers'; }
+        if (!empty($this->config['orders'])) { $required[]='read_orders'; }
+        if (($this->config['catalog_direction'] ?? 'import') === 'both') { $required[]='write_products'; }
+        if (($this->config['customer_direction'] ?? 'import') === 'both' && !empty($this->config['customers'])) { $required[]='write_customers'; }
+        if (($this->config['stock_direction'] ?? 'both') === 'both') { $required[]='write_inventory'; }
+        // Shopify write scopes imply their corresponding read scope.
+        foreach ($scopes as $scope) { if (strpos($scope,'write_')===0) { $scopes[]= 'read_'.substr($scope,6); } }
+        foreach ($required as $scope) { if (!in_array($scope,$scopes,true)) { throw new Failure('missing_scope_' . $scope); } }
+        $locations = $value['locations']['nodes'] ?? []; $location = ($this->config['location'] ?? '')!==''?Client::gid('Location',$this->config['location']):''; $found=false;
+        foreach ($locations as $row) { if ($row['id']===$location && $row['isActive']) { $found=true; } }
+        if ($requireLocation && !$found) { throw new Failure('selected_location_not_active'); }
+        if (($value['shop']['currencyCode'] ?? '') !== get_woocommerce_currency()) { throw new Failure('currency_mapping_required'); }
+        if ((bool)$value['shop']['taxesIncluded'] !== wc_prices_include_tax()) { throw new Failure('price_tax_basis_mapping_required'); }
+        return ['shop'=>$value['shop'], 'locations'=>$locations, 'scopes'=>$scopes];
+    }
+    /** One page per resource, with an independent persisted cursor; missed webhooks recover. */
+    public function poll(array $cursors): array
+    {
+        foreach (['product'=>'products','customer'=>'customers','order'=>'orders'] as $kind=>$connection) {
+            if (($kind==='customer' && empty($this->config['customers'])) || ($kind==='order' && empty($this->config['orders']))) { continue; }
+            $data=$this->api->query('query InkluraPage($after:String) { '.$connection.'(first:10,after:$after,sortKey:ID) { nodes { id } pageInfo { hasNextPage endCursor } } }',['after'=>$cursors[$kind] ?? null]);
+            $page=$data[$connection] ?? null;
+            if (!is_array($page) || !isset($page['pageInfo']['hasNextPage'])) { throw new Failure('shopify_invalid_page'); }
+            foreach ($page['nodes'] as $row) { $this->repo->enqueue($kind,Client::gid(ucfirst($kind),$row['id'])); }
+            $cursors[$kind] = $page['pageInfo']['hasNextPage'] ? $page['pageInfo']['endCursor'] : null;
+        }
+        return $cursors;
+    }
+    public function webhook(string $body, array $headers): void
+    {
+        $value=Model::verifyWebhook($body,$headers,$this->config);
+        $topic=(string)($headers['topic'] ?? '');
+        if ($topic==='app/uninstalled') { throw new Failure('app_uninstalled'); }
+        $kind = null; $type = null;
+        if (in_array($topic,['products/create','products/update','products/delete'],true)) { $kind=$topic==='products/delete'?'product_deleted':'product'; $type='Product'; }
+        elseif (!empty($this->config['customers']) && in_array($topic,['customers/create','customers/update','customers/delete'],true)) { $kind=$topic==='customers/delete'?'customer_deleted':'customer'; $type='Customer'; }
+        elseif (!empty($this->config['orders']) && in_array($topic,['orders/create','orders/updated','orders/paid','orders/cancelled'],true)) { $kind='order'; $type='Order'; }
+        elseif ($topic==='refunds/create' && !empty($this->config['orders'])) { $kind='order'; $type='Order'; $value['id']=$value['order_id'] ?? null; unset($value['admin_graphql_api_id']); }
+        elseif ($topic==='inventory_levels/update') {
+            if (Client::gid('Location',$value['location_id'] ?? '') !== Client::gid('Location',$this->config['location'] ?? '')) { return; }
+            $kind='inventory'; $type='InventoryItem'; $value['id']=$value['inventory_item_id'] ?? null; unset($value['admin_graphql_api_id']);
+        }
+        if ($kind===null) { return; }
+        $remote=Client::gid($type,$value['admin_graphql_api_id'] ?? $value['id'] ?? '');
+        $this->repo->enqueue($kind,$remote,'webhook:'.$headers['id']);
+    }
+    public function work(): int
+    {
+        $count=0;
+        foreach ($this->repo->jobs() as $job) {
+            try {
+                $this->process($job);
+                $this->repo->state($job,($this->config['mode'] ?? '')==='live'?'done':'audit'); $count++;
+            } catch (Failure $error) {
+                $retry=$error->retryAfter;
+                if (!$retry && in_array($error->reason,['shopify_transport_error','shopify_unavailable','shopify_throttled'],true)) { $retry=60; }
+                $state=$retry && (int)$job['attempts']<12?'pending':(strpos($error->reason,'conflict')!==false || strpos($error->reason,'review')!==false || strpos($error->reason,'concurrent_changes')!==false?'conflict':'failed');
+                $this->repo->state($job,$state,$error->reason,max($retry,min(3600,30*(2**min(7,(int)$job['attempts'])))));
+            } catch (\Throwable $error) { $this->repo->state($job,'failed','native_operation_failed'); }
+        }
+        return $count;
+    }
+    private function process(array $job): void
+    {
+        $kind=$job['kind']; $remote=$job['remote_id'];
+        if (in_array($kind,['export_product','export_customer'],true)) {
+            $nativeKind=substr($kind,7);
+            if (!preg_match('/^woo:'.$nativeKind.':([1-9][0-9]{0,14})$/D',$remote,$match)) { throw new Failure('invalid_export_identity'); }
+            $this->export($nativeKind,(int)$match[1],$job); return;
+        }
+        if ($kind==='product_deleted' || $kind==='customer_deleted') { throw new Failure('source_deletion_needs_review'); }
+        if ($kind==='inventory') {
+            $map=$this->repo->sql("SELECT * FROM {s}map WHERE kind='variant' AND inventory_id=?",[$remote])[0] ?? null;
+            if (!$map) { return; } $kind='product'; $remote=$map['parent_id'];
+        }
+        if ($kind==='product') { $this->product($remote,$job); }
+        elseif ($kind==='customer') { if (!empty($this->config['customers'])) { $this->customer($remote); } }
+        elseif ($kind==='order') { if (!empty($this->config['orders'])) { $this->order($remote); } }
+    }
+    private function productRow(string $remote): array
+    {
+        $value=$this->api->query('query InkluraProduct($id:ID!,$location:ID!) { product(id:$id) { '.Model::PRODUCT_FIELDS.' } }',['id'=>Client::gid('Product',$remote),'location'=>Client::gid('Location',$this->config['location'])]);
+        if (!is_array($value['product'] ?? null)) { throw new Failure('source_product_missing'); }
+        return $value['product'];
+    }
+    private function product(string $remote, array $job): void
+    {
+        $row=$this->productRow($remote); $data=Model::product($row);
+        usort($data['variants'],static function($a,$b){return strcmp($a['id'],$b['id']);});
+        $map=$this->repo->map('product',$remote);
+        if (($this->config['mode'] ?? '')!=='live') { return; }
+        if (!$map) {
+            $this->repo->sql('START TRANSACTION');
+            try {
+                $id=$this->native->applyProduct($row,$this->repo,$this->config);
+                $this->repo->hashes('product',$remote,$this->native->product($id,$this->repo),$data); $this->repo->sql('COMMIT');
+            } catch (\Throwable $error) { $this->repo->sql('ROLLBACK'); throw $error; }
+        } else {
+            $local=$this->native->product((int)$map['local_id'],$this->repo);
+            $direction=Model::direction(Model::hash($local),Model::hash($data),$map);
+            if ($direction==='push' && ($this->config['catalog_direction'] ?? 'import')!=='both') { throw new Failure('native_catalog_edit_needs_review'); }
+            if ($direction==='pull') {
+                $this->repo->sql('START TRANSACTION');
+                try {
+                    $this->native->applyProduct($row,$this->repo,$this->config);
+                    $this->repo->hashes('product',$remote,$this->native->product((int)$map['local_id'],$this->repo),$data); $this->repo->sql('COMMIT');
+                } catch (\Throwable $error) { $this->repo->sql('ROLLBACK'); throw $error; }
+            } elseif ($direction==='push') {
+                // Updating a list through productSet would remove missing variants. Use ID-only bulk updates.
+                $this->api->mutation('productUpdate','mutation InkluraProductUpdate($product:ProductUpdateInput!) { productUpdate(product:$product) { product { id } userErrors { code field message } } }',
+                    ['product'=>['id'=>$remote,'title'=>$local['title'],'descriptionHtml'=>$local['description']]]);
+                $variants=[];
+                foreach ($local['variants'] as $variant) { $variants[]=['id'=>$variant['id'],'price'=>$variant['price'],'compareAtPrice'=>$variant['compare_at']!==''?$variant['compare_at']:null,'barcode'=>$variant['barcode'],'inventoryItem'=>['sku'=>$variant['sku']]]; }
+                $this->api->mutation('productVariantsBulkUpdate','mutation InkluraVariantUpdate($id:ID!,$variants:[ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId:$id,variants:$variants,allowPartialUpdates:false) { productVariants { id } userErrors { code field message } } }',['id'=>$remote,'variants'=>$variants]);
+                $fresh=Model::product($this->productRow($remote)); usort($fresh['variants'],static function($a,$b){return strcmp($a['id'],$b['id']);});
+                $this->repo->hashes('product',$remote,$local,$fresh);
+            }
+        }
+        foreach ($row['variants']['nodes'] as $variant) { $this->inventory($variant,$job); }
+    }
+    private function inventory(array $variant, array $job): void
+    {
+        $map=$this->repo->map('variant',$variant['id']);
+        if (!$map) { throw new Failure('variant_mapping_missing'); }
+        $base=\WD29\Bridge\Protocol::quantity($map['quantity']);
+        $local=$this->native->quantity((int)$map['local_id']); $remote=Model::quantity($variant);
+        $freshJob=$this->repo->sql('SELECT intent FROM {s}queue WHERE seq=?',[$job['seq']])[0] ?? [];
+        $saved=!empty($freshJob['intent'])?json_decode($freshJob['intent'],true,64,JSON_THROW_ON_ERROR):[];
+        // A job can reconcile several variants. Each completed step is retained with its original key and arguments.
+        $intent=$saved[$variant['id']] ?? null;
+        if ($intent && empty($intent['complete'])) {
+            if (time()-(int)$intent['created_at']>82800) { throw new Failure('inventory_retry_window_needs_review'); }
+            $this->sendInventory($intent);
+            $this->repo->sql("UPDATE {s}map SET quantity=? WHERE kind='variant' AND remote_id=?",[$intent['target'],$variant['id']]);
+            $saved[$variant['id']]['complete']=true; $this->repo->intent($job,$saved); return;
+        }
+        $plan=Model::stockPlan($base,$local,$remote);
+        if ($plan==='push' && ($this->config['stock_direction'] ?? 'both')!=='both') { throw new Failure('native_inventory_edit_needs_review'); }
+        if ($plan==='pull') {
+            $this->repo->sql('START TRANSACTION');
+            try {
+                $this->native->stock((int)$map['local_id'],$local,$remote);
+                $this->repo->sql("UPDATE {s}map SET quantity=? WHERE kind='variant' AND remote_id=?",[$remote,$variant['id']]); $this->repo->sql('COMMIT');
+            } catch (\Throwable $error) { $this->repo->sql('ROLLBACK'); throw $error; }
+        } elseif ($plan==='push') {
+            $intent=['created_at'=>time(),'key'=>bin2hex(random_bytes(16)),'item'=>Client::gid('InventoryItem',$map['inventory_id']),'location'=>Client::gid('Location',$this->config['location']),'before'=>$remote,'target'=>$local];
+            $saved[$variant['id']]=$intent; $this->repo->intent($job,$saved);
+            $this->sendInventory($intent);
+            $this->repo->sql("UPDATE {s}map SET quantity=? WHERE kind='variant' AND remote_id=?",[$local,$variant['id']]);
+            $saved[$variant['id']]['complete']=true; $this->repo->intent($job,$saved);
+        } else { $this->repo->sql("UPDATE {s}map SET quantity=? WHERE kind='variant' AND remote_id=?",[$local,$variant['id']]); }
+    }
+    private function sendInventory(array $intent): void
+    {
+        $this->api->mutation('inventorySetQuantities','mutation InkluraInventory($input:InventorySetQuantitiesInput!,$key:String!) { inventorySetQuantities(input:$input) @idempotent(key:$key) { inventoryAdjustmentGroup { referenceDocumentUri } userErrors { code field message } } }',[
+            'key'=>$intent['key'],'input'=>['name'=>'available','reason'=>'correction','referenceDocumentUri'=>'inklura-sync://inventory/'.$intent['key'],
+                'quantities'=>[['inventoryItemId'=>$intent['item'],'locationId'=>$intent['location'],'quantity'=>$intent['target'],'compareQuantity'=>$intent['before']]]]]);
+    }
+    private function customer(string $remote): void
+    {
+        $value=$this->api->query('query InkluraCustomer($id:ID!) { customer(id:$id) { '.Model::CUSTOMER_FIELDS.' } }',['id'=>Client::gid('Customer',$remote)]);
+        $row=$value['customer'] ?? null;
+        if (!$row) { throw new Failure('source_customer_missing'); }
+        $data=Model::customer($row); $map=$this->repo->map('customer',$remote);
+        if (($this->config['mode'] ?? '')!=='live') { return; }
+        $direction=$map?Model::direction(Model::hash($this->native->customer((int)$map['local_id'])),Model::hash($data),$map):'pull';
+        if ($direction==='push' && ($this->config['customer_direction'] ?? 'import')!=='both') { throw new Failure('native_customer_edit_needs_review'); }
+        if ($direction==='push') {
+            $local=$this->native->customer((int)$map['local_id']);
+            // Address/consent ownership is not equivalent between platforms. Only these explicit fields are writable.
+            if (Model::addressHash($local['billing'])!==$map['address_hash']) { throw new Failure('customer_address_needs_review'); }
+            $updated=$this->api->mutation('customerUpdate','mutation InkluraCustomerUpdate($input:CustomerInput!) { customerUpdate(input:$input) { customer { '.Model::CUSTOMER_FIELDS.' } userErrors { field message } } }',
+                ['input'=>['id'=>$remote,'firstName'=>$local['first_name'],'lastName'=>$local['last_name'],'email'=>$local['email'],'phone'=>$local['phone']!==''?$local['phone']:null]]);
+            $this->repo->hashes('customer',$remote,$local,Model::customer($updated['customer']));
+        } elseif ($direction==='pull') {
+            $this->repo->sql('START TRANSACTION');
+            try {
+                $id=$this->native->applyCustomer($row,$this->repo);
+                $this->repo->hashes('customer',$remote,$this->native->customer($id),$data); $this->repo->sql('COMMIT');
+            } catch (\Throwable $error) { $this->repo->sql('ROLLBACK'); throw $error; }
+        }
+    }
+    private function order(string $remote): void
+    {
+        $value=$this->api->query('query InkluraOrder($id:ID!) { order(id:$id) { '.Model::ORDER_FIELDS.' } }',['id'=>Client::gid('Order',$remote)]);
+        if (!is_array($value['order'] ?? null)) { throw new Failure('source_order_missing'); }
+        if (($this->config['mode'] ?? '')==='live') { $this->native->applyOrder($value['order'],$this->repo); }
+    }
+}

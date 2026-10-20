@@ -1,16 +1,19 @@
 === Inklura Sync ===
-Tags: inventory, synchronization, prestashop, orders
+Tags: inventory, synchronization, prestashop, shopify, orders
 Requires at least: 6.5
 Tested up to: 7.1.3
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 0.7.11
+Stable tag: 0.8.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Sync products, stock movements, orders and customer records directly between WooCommerce and PrestaShop.
 
 == Description ==
+
+Shopify is available as a separate GraphQL Admin API connection with audit/live modes. Import products and customers, update linked records and stock in both directions, create simple products and customers from WooCommerce, and retain Shopify order copies for consultation. One inventory location is selected explicitly. Payment/refund processing and Shopify wallets remain owned by Shopify; the KerAwen balance is not yet exposed to Shopify checkout.
+
 
 Inklura Sync pairs one WooCommerce store with one PrestaShop store. Signed HTTPS webhooks exchange selected commerce records directly. Audit mode lets administrators review pending changes before enabling live synchronization. Durable queues, retries and conflict reports support ongoing operation.
 
@@ -43,6 +46,10 @@ The Marketplace edition makes no Inklura license, entitlement or billing request
 The direct-sale edition sends its license key, platform, local store URL, configured partner URL and plugin version to https://plugins.inklura.fr for activation, daily verification and licensed updates. No synchronized catalog, order or customer records are sent to that license service.
 
 == Changelog ==
+
+= 0.8.0 =
+* Add Shopify connection with its own queue, inventory retry protection and native WooCommerce records.
+
 
 = 0.7.11 =
 * Signed commerce transport for the optional Commerce Pro authority and verified source-order proofs.

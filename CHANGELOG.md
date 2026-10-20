@@ -1,4 +1,12 @@
-# 0.7.11 — 2026-10-20
+# 0.8.0 — 2026-10-20
+
+- Add an independent Shopify GraphQL connection, durable webhook queue, audit/live modes, native WooCommerce catalogue/customer imports and mapped updates in both directions.
+- Add unique-ID creation of simple Woo products and customers on Shopify, explicit or opt-in automatic. Exported products remain drafts.
+- Reconcile one inventory location with comparison checks, persisted idempotency keys, bounded retries and visible conflicts.
+- Import Shopify orders as native consultation copies with linked lines, native tax checks and no second charge, email, stock deduction or KerAwen financial enrollment.
+- Preserve the existing WooCommerce/PrestaShop pairing. Shopify financial copies are not forwarded as new Woo sales. See docs/SHOPIFY.md for supported fields and limits.
+
+## 0.7.11 — 2026-10-20
 
 - Route signed optional Commerce Pro operations and source order proofs through the existing authenticated pairing.
 

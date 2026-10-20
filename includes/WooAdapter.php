@@ -551,7 +551,7 @@ final class WooAdapter
     public function orderSyncable(int $id): bool
     {
         $order=wc_get_order($id);
-        return $order && !in_array($order->get_status(), ['checkout-draft','auto-draft','trash'], true);
+        return $order && !$order->get_meta('_inklura_shopify_order') && !in_array($order->get_status(), ['checkout-draft','auto-draft','trash'], true);
     }
 
     public function order(int $id): array

@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-10-20 - version 0.8.0
+* Shopify connection, durable recovery, products, customers, stock movements and consultation order copies.
+
 2026-10-20 - version 0.7.11
 * Signed Commerce Pro financial transport and server-verified source-order proofs.
 
