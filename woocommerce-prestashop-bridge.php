@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Inklura Sync
  * Description: Synchronisation WooCommerce ↔ PrestaShop : catalogue, stocks, commandes et clients.
- * Version: 0.7.5
+ * Version: 0.7.9
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -37,7 +37,7 @@ unset($wd29_other_connector);
 // Keep function declarations conditional too: PHP registers unconditional
 // declarations before an early return, which would collide with an older edition.
 if (!defined('WD29_BRIDGE_VERSION')) {
-define('WD29_BRIDGE_VERSION', '0.7.5');
+define('WD29_BRIDGE_VERSION', '0.7.9');
 require_once __DIR__ . '/includes/Protocol.php';
 require_once __DIR__ . '/includes/AdminInput.php';
 require_once __DIR__ . '/includes/Licence.php';
@@ -52,6 +52,9 @@ require_once __DIR__ . '/includes/RecordPanelAdmin.php';
 require_once __DIR__ . '/includes/AdminDesign.php';
 require_once __DIR__ . '/includes/OrderConflicts.php';
 require_once __DIR__ . '/includes/CustomerAccounts.php';
+require_once __DIR__ . '/includes/OrderCustomers.php';
+require_once __DIR__ . '/includes/KerawenAccount.php';
+add_action('woocommerce_account_dashboard',['\WD29\Bridge\KerawenAccount','render']);
 require_once __DIR__ . '/includes/Refunds.php';
 require_once __DIR__ . '/includes/Suppliers.php';
 require_once __DIR__ . '/includes/Gallery.php';
@@ -104,6 +107,13 @@ add_action('admin_notices', function () {
     echo \WD29\Bridge\ActionsAdmin::notice(wd29_bridge(), 'woo', function ($view) { return admin_url('admin.php?page=wd29-bridge&wd_view=' . rawurlencode($view)); });
 });
 add_filter('wc_order_statuses', ['\WD29\Bridge\WooAdapter','statusList']);
+// Source-disabled imported accounts cannot authenticate through cookies, passwords or application passwords.
+add_filter('wp_authenticate_user',function($user){
+    if ($user instanceof WP_User && \WD29\Bridge\CustomerAccounts::disabled((int)$user->ID)) { return new WP_Error('wd29_customer_disabled','Ce compte client est désactivé.'); }
+    return $user;
+},99);
+add_filter('determine_current_user',function($id){return $id && \WD29\Bridge\CustomerAccounts::disabled((int)$id)?0:$id;},99);
+
 register_activation_hook(__FILE__, function () {
     if (!class_exists('WooCommerce') || !extension_loaded('curl')) { wp_die('WooCommerce et l\'extension PHP cURL sont nécessaires.'); }
     wd29_bridge()->install();
@@ -236,7 +246,7 @@ function wd29_bridge_admin(): void {
                 $policy = sanitize_key($_POST['conflict_policy'] ?? 'review');
                 if (!in_array($policy, ['review','woo','ps'], true)) { throw new \RuntimeException('Règle de conflit invalide.'); }
                 $engine->validateSettings($mode, $peer, $secret !== '' ? $secret : ($config['secret'] ?? ''));
-                update_option('wd29_bridge_config', ['mode' => $mode, 'peer' => $peer, 'secret' => $secret !== '' ? $secret : ($config['secret'] ?? ''), 'conflict_policy' => $policy, 'native_customers'=>!empty($_POST['native_customers']), 'sync_gallery_removals'=>!empty($_POST['sync_gallery_removals'])] + $config, false);
+                update_option('wd29_bridge_config', ['mode' => $mode, 'peer' => $peer, 'secret' => $secret !== '' ? $secret : ($config['secret'] ?? ''), 'conflict_policy' => $policy, 'native_customers'=>!empty($_POST['native_customers']), 'sync_gallery_removals'=>!empty($_POST['sync_gallery_removals']), 'kerawen_accounts'=>!empty($_POST['kerawen_accounts'])] + $config, false);
                 $message = 'Réglages enregistrés.' . $engine->settingsChanged($config);
             } elseif ($action === 'restore_gallery') {
                 $engine->adapter->restoreGallery((\WD29\Bridge\AdminInput::text($_POST, 'gallery_record', '') ?? '')); $message='Images de galerie rattachées de nouveau ; produit capturé.';
@@ -291,6 +301,7 @@ function wd29_bridge_admin(): void {
     echo '<p><label>Secret partagé <input type="password" name="secret" autocomplete="new-password" value=""></label> Laissez vide pour conserver le secret enregistré.</p>';
     echo '<p><label><input type="checkbox" name="native_customers" value="1" '.checked(!empty($config['native_customers']),true,false).'> Créer des comptes clients natifs pour les clients inscrits de l\'autre boutique (mots de passe indépendants, aucune fusion par e-mail)</label></p>';
     echo '<p><label><input type="checkbox" name="sync_gallery_removals" value="1" '.checked(!empty($config['sync_gallery_removals']),true,false).'> Détacher les images importées retirées chez le partenaire (fichiers et images ajoutées à la main conservés)</label></p>';
+    echo '<p><label><input type="checkbox" name="kerawen_accounts" value="1" '.checked(!empty($config['kerawen_accounts']),true,false).'> Afficher les points et avantages KerAwen dans le compte client WooCommerce (consultation seule)</label></p>';
     echo '<button class="button button-primary" name="bridge_action" value="save">Enregistrer les réglages</button></form><hr><form method="post">';
     wp_nonce_field('wd29_bridge_admin');
     echo '<p><label>Identité du produit ou de la déclinaison <input name="gallery_record" placeholder="ps:product:123"></label> <button class="button" name="bridge_action" value="restore_gallery">Rattacher les images détachées</button></p><p>Rattache les images conservées pour cette fiche ; le produit est ensuite capturé.</p>';

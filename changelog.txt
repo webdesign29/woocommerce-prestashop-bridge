@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-10-20 - version 0.7.9
+* Preserve registered customer identity on mirrored orders and verify native mirrors before updates.
+
 2026-10-20 - version 0.7.5
 * Prevent stale outgoing catalogue snapshots from undoing an accepted import; preserve stock and order queues.
 

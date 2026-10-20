@@ -1,3 +1,13 @@
+## 0.7.9
+
+- Les archives utilisent la date du commit de publication (ou `SOURCE_DATE_EPOCH`) ; la mise à niveau PrestaShop invalide explicitement l’OPcache des fichiers du module afin de ne pas conserver d’anciens fichiers inclus après import.
+- La protection des modifications locales du compte client s’applique aussi aux échanges automatiques : une identité, un rôle ou un profil local modifié reste en conflit pour examen.
+- Les désactivations et réactivations de comptes sont transmises ; une désactivation PrestaShop bloque également les authentifications WooCommerce du compte importé, sans changer son mot de passe ni son identité historique.
+- Les commandes conservent l’identité canonique du client inscrit et utilisent son compte natif lié ; les clients copiés ne deviennent pas de nouvelles identités sur l’autre boutique. Les contacts d’origine sont capturés avant leurs commandes.
+- Un changement natif du miroir met l’échange de commande en conflit visible, sans répéter des tentatives qui ne peuvent pas résoudre une décision comptable.
+- Une mise à jour de commande vérifie les données natives du miroir avant de remplacer son instantané. Les changements d’identité et de données financières nécessitent un examen.
+- Lecture authentifiée des points et des règles du compte depuis le registre KerAwen installé, sans créer de second solde dépensable.
+
 ## 0.7.5
 
 - Un import de catalogue accepté remplace aussi les anciens instantanés sortants de la même fiche, afin qu’un ancien prix ne reparte pas après une reprise fiscale ou une décision de priorité. Les événements de stock, commandes et autres produits restent conservés.
