@@ -1,3 +1,7 @@
+# 0.8.4 — 2026-10-20
+
+- Seed full address baselines for unchanged pre-0.8.3 customers before their next native edits. Changed legacy profiles still require review.
+
 # 0.8.3 — 2026-10-20
 
 - Export simple and variable Woo products with exact option-tuple binding, per-variant stock journals and recovery after lost create responses. Reject ambiguous wildcard or disabled variations.

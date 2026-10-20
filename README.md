@@ -1,4 +1,4 @@
-# Inklura Sync 0.8.3
+# Inklura Sync 0.8.4
 
 Shopify now has an independent connection in **WooCommerce → Shopify Sync**, alongside the existing WooCommerce/PrestaShop pairing. See [Shopify setup and scope](docs/SHOPIFY.md) before enabling a store.
 

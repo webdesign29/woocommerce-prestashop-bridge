@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-10-20 - version 0.8.4
+* Upgrade unchanged legacy address baselines without accepting unobserved edits.
+
 2026-10-20 - version 0.8.3
 * Variable product creation, configurable default-address export, tag sync and additive Shopify image/collection imports.
 

@@ -225,6 +225,10 @@ final class Connector
         $data=Model::customer($row); $map=$this->repo->map('customer',$remote);
         if (($this->config['mode'] ?? '')!=='live') { return; }
         $direction=$map?Model::direction(Model::hash($this->native->customer((int)$map['local_id'])),Model::hash($data),$map):'pull';
+        if ($map && $direction==='same' && !get_user_meta((int)$map['local_id'],'_inklura_shopify_address_hash',true)) {
+            // Both complete profiles still match their saved baselines: safe upgrade without accepting edits.
+            update_user_meta((int)$map['local_id'],'_inklura_shopify_address_hash',Model::fullAddressHash($this->native->customer((int)$map['local_id'])['billing']));
+        }
         if ($direction==='push' && ($this->config['customer_direction'] ?? 'import')!=='both') { throw new Failure('native_customer_edit_needs_review'); }
         if ($direction==='push') {
             $local=$this->native->customer((int)$map['local_id']);

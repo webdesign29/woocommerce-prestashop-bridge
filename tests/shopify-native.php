@@ -61,6 +61,7 @@ try {
     $repo->enqueue('customer',$cid);$connector->work();$cm=$repo->map('customer',$cid);native_check($cm!==null,'registered customer not imported');$uid=(int)$cm['local_id'];native_check(get_userdata($uid)->roles===['customer'],'customer gained privileges');
     $c=new WC_Customer($uid);$c->set_first_name('Woo edited');$c->save();$repo->enqueue('customer',$cid);$connector->work();native_check($fixture->customers[$cid]['firstName']==='Woo edited','mapped customer update not exported');
     $fixture->customers[$cid]['lastName']='Shopify edited';$repo->enqueue('customer',$cid);$connector->work();native_check((new WC_Customer($uid))->get_last_name()==='Shopify edited','remote customer update not imported');
+    update_user_meta($uid,'_inklura_shopify_address_hash','');$repo->enqueue('customer',$cid);$connector->work();native_check(get_user_meta($uid,'_inklura_shopify_address_hash',true)===Model::fullAddressHash($native->customer($uid)['billing']),'unchanged legacy address baseline not upgraded');
     $c=new WC_Customer($uid);$c->set_billing_first_name('Recipient');$c->set_billing_address_1('3 Woo Street');$c->save();$repo->enqueue('customer',$cid);$connector->work();
     native_check($fixture->customers[$cid]['defaultAddress']['firstName']==='Recipient' && $fixture->customers[$cid]['defaultAddress']['address1']==='3 Woo Street','billing recipient/address changes silently lost');
     native_check($fixture->addressCreates===0,'existing default address duplicated');
