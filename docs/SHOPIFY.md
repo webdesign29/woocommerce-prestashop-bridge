@@ -1,4 +1,4 @@
-# Shopify connection (0.8.4)
+# Shopify connection (0.8.5)
 
 The WooCommerce edition can connect one Shopify store independently of its existing PrestaShop partner. It uses Shopify Admin GraphQL API **2026-10**. Shopify queues, source identities, native mappings and cursors use separate `inklura_shopify_*` tables/options. Do not replace the PrestaShop partner webhook with a Shopify URL.
 

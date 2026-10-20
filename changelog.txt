@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-10-20 - version 0.8.5
+* Initialize new tag baselines correctly and defer unavailable native media storage.
+
 2026-10-20 - version 0.8.4
 * Upgrade unchanged legacy address baselines without accepting unobserved edits.
 

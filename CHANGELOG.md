@@ -1,3 +1,8 @@
+# 0.8.5 — 2026-10-20
+
+- Treat missing tag metadata as an empty baseline rather than a one-element array. Cover initial native tags on an exported variable product.
+- Defer media writes from workers without access to the native upload directory, allowing the native HTTP worker to retry.
+
 # 0.8.4 — 2026-10-20
 
 - Seed full address baselines for unchanged pre-0.8.3 customers before their next native edits. Changed legacy profiles still require review.

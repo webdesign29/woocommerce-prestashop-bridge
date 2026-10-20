@@ -15,7 +15,7 @@ trait Catalog
         $row=$value['product']??null;if(!$row)throw new Failure('source_product_missing');
         $map=$this->repo->map('product',$remote);$id=(int)$map['local_id'];
         if (!empty($this->config['sync_tags'])) {
-            $local=$this->native->tags($id);$source=Model::tags($row['tags']);$state=(array)get_post_meta($id,'_inklura_shopify_tags_state',true);
+            $local=$this->native->tags($id);$source=Model::tags($row['tags']);$stored=get_post_meta($id,'_inklura_shopify_tags_state',true);$state=is_array($stored)?$stored:[];
             if ($local===$source) { $direction='same'; }
             elseif (!$state) {
                 if ($local && $source) { throw new Failure('initial_product_tags_need_review'); }

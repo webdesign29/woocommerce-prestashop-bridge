@@ -223,6 +223,8 @@ final class Woo
             $existing=get_posts(['post_type'=>'attachment','post_status'=>'inherit','numberposts'=>2,'meta_key'=>'_inklura_shopify_image','meta_value'=>$key,'fields'=>'ids']);
             if(count($existing)>1)throw new Failure('media_identity_needs_review');
             if($existing){$images[]=(int)$existing[0];continue;}
+            $uploads=wp_upload_dir();
+            if(!empty($uploads['error']) || !is_writable($uploads['path']))throw new Failure('native_media_storage_unavailable',60);
             $bytes=\WD29\Bridge\Protocol::imageBytes($url,'https://cdn.shopify.com');$info=getimagesizefromstring($bytes);$extension=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'][$info['mime']];$tmp=wp_tempnam('inklura-shopify-image');
             try{if(!$tmp||file_put_contents($tmp,$bytes)===false)throw new Failure('media_staging_failed');$attachment=media_handle_sideload(['name'=>$key.'.'.$extension,'tmp_name'=>$tmp],$id);if(is_wp_error($attachment))throw new Failure('media_import_failed');update_post_meta($attachment,'_inklura_shopify_image',$key);update_post_meta($attachment,'_wp_attachment_image_alt',sanitize_text_field($row['altText']??''));$images[]=(int)$attachment;}
             finally{if($tmp&&is_file($tmp))unlink($tmp);}
