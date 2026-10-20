@@ -4,7 +4,7 @@ Requires at least: 6.5
 Tested up to: 7.1.3
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 0.8.6
+Stable tag: 0.8.7
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,6 +46,10 @@ The Marketplace edition makes no Inklura license, entitlement or billing request
 The direct-sale edition sends its license key, platform, local store URL, configured partner URL and plugin version to https://plugins.inklura.fr for activation, daily verification and licensed updates. No synchronized catalog, order or customer records are sent to that license service.
 
 == Changelog ==
+
+= 0.8.7 =
+* Show Shopify fulfillment, refund and transaction history as source consultation data.
+* Preserve physical/virtual shipping flags and guard unsupported gift-card, subscription and bundle products.
 
 = 0.8.6 =
 * Synchronize compatible unlimited promotion codes, hold incompatible entitlements and recover uncertain creation responses.

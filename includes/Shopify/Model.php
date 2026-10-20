@@ -4,7 +4,7 @@ namespace WD29\Bridge\Shopify;
 /** Explicit supported field projections; marketing consent and balances are never inferred. */
 final class Model
 {
-    const PRODUCT_FIELDS = 'id title descriptionHtml status vendor tags options { name values } variants(first:100) { nodes { id title sku barcode price compareAtPrice taxable selectedOptions { name value } inventoryItem { id tracked inventoryLevel(locationId:$location) { quantities(names:["available"]) { name quantity } } } } pageInfo { hasNextPage } }';
+    const PRODUCT_FIELDS = 'id title descriptionHtml status vendor tags isGiftCard requiresSellingPlan options { name values } variants(first:100) { nodes { id title sku barcode price compareAtPrice taxable requiresComponents selectedOptions { name value } inventoryItem { id tracked requiresShipping inventoryLevel(locationId:$location) { quantities(names:["available"]) { name quantity } } } } pageInfo { hasNextPage } }';
     const CUSTOMER_FIELDS = 'id firstName lastName defaultEmailAddress { emailAddress } defaultPhoneNumber { phoneNumber } defaultAddress { id firstName lastName company address1 address2 city zip countryCodeV2 provinceCode phone }';
     const ORDER_FIELDS = 'id name createdAt cancelledAt displayFinancialStatus displayFulfillmentStatus currencyCode taxesIncluded customer { id } billingAddress { firstName lastName company address1 address2 city zip countryCodeV2 provinceCode phone } shippingAddress { firstName lastName company address1 address2 city zip countryCodeV2 provinceCode phone } email totalPriceSet { shopMoney { amount currencyCode } } totalTaxSet { shopMoney { amount currencyCode } } totalRefundedSet { shopMoney { amount currencyCode } } shippingLines(first:20) { nodes { title discountedPriceSet { shopMoney { amount currencyCode } } taxLines { rate title priceSet { shopMoney { amount currencyCode } } } } pageInfo { hasNextPage } } lineItems(first:100) { nodes { id name quantity variant { id product { id } } discountedTotalSet { shopMoney { amount currencyCode } } taxLines { rate title priceSet { shopMoney { amount currencyCode } } } } pageInfo { hasNextPage } }';
 
@@ -55,10 +55,13 @@ final class Model
     }
     public static function product(array $row): array
     {
+        if(!empty($row['isGiftCard']))throw new Failure('gift_card_product_needs_authority_review');
+        if(!empty($row['requiresSellingPlan']))throw new Failure('subscription_product_needs_review');
         if (!empty($row['variants']['pageInfo']['hasNextPage'])) { throw new Failure('product_exceeds_100_variants'); }
         if (count($row['options'] ?? []) > 3) { throw new Failure('unsupported_product_options'); }
         $variants = [];
         foreach ($row['variants']['nodes'] ?? [] as $v) {
+            if(!empty($v['requiresComponents']))throw new Failure('bundle_product_needs_review');
             Client::gid('ProductVariant', $v['id']); $attrs = [];
             foreach ($v['selectedOptions'] ?? [] as $option) { $attrs[(string)$option['name']] = (string)$option['value']; }
             $variants[] = ['id'=>$v['id'], 'sku'=>(string)($v['sku'] ?? ''), 'barcode'=>(string)($v['barcode'] ?? ''),

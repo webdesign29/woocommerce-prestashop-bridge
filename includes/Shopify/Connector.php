@@ -62,13 +62,13 @@ final class Connector
             try{
                 if($kind==='product'){
                     $local=$this->native->product((int)$map['local_id'],$this->repo);$local['inventory']=[];
-                    foreach($this->repo->sql("SELECT * FROM {s}map WHERE kind='variant' AND parent_id=? ORDER BY remote_id",[$row['id']]) as $variant){$local['inventory'][]=['id'=>$variant['remote_id'],'quantity'=>$this->native->quantity((int)$variant['local_id']),'taxable'=>$this->native->taxable((int)$variant['local_id'])];}
+                    foreach($this->repo->sql("SELECT * FROM {s}map WHERE kind='variant' AND parent_id=? ORDER BY remote_id",[$row['id']]) as $variant){$local['inventory'][]=['id'=>$variant['remote_id'],'quantity'=>$this->native->quantity((int)$variant['local_id']),'taxable'=>$this->native->taxable((int)$variant['local_id']),'requires_shipping'=>$this->native->requiresShipping((int)$variant['local_id'])];}
                 }elseif($kind==='customer'){$local=$this->native->customer((int)$map['local_id']);}
             }catch(\Throwable $error){$local=['unavailable'=>true];}
         }
         // A periodic full check also covers inventory integrations that fail to advance product.updatedAt.
         if($kind==='product' && $map && !empty($this->config['sync_tags'])){$local['tags']=$this->native->tags((int)$map['local_id']);}
-        return Model::hash(['updated_at'=>$row['updatedAt']??'','local'=>$local,'sweep'=>$kind==='product'?(int)floor(time()/21600):0,'features'=>[$this->config['sync_tags']??false,$this->config['import_media']??false,$this->config['import_collections']??false]]);
+        return Model::hash(['updated_at'=>$row['updatedAt']??'','local'=>$local,'sweep'=>$kind==='product'?(int)floor(time()/21600):0,'features'=>[$this->config['sync_tags']??false,$this->config['import_media']??false,$this->config['import_collections']??false,$this->config['order_details']??false]]);
     }
     public function webhook(string $body, array $headers): void
     {
@@ -177,8 +177,20 @@ final class Connector
                 $this->repo->hashes('product',$remote,$local,$fresh);
             }
         }
-        foreach ($row['variants']['nodes'] as $variant) { if(!isset($taxesReady[$variant['id']])){$this->taxes($variant);} $this->inventory($variant,$job); }
+        foreach ($row['variants']['nodes'] as $variant) { if(!isset($taxesReady[$variant['id']])){$this->taxes($variant);} $this->inventory($variant,$job);if(!empty($this->config['shipping_flags']))$this->shipping($variant); }
         $this->catalogueExtras($remote);
+    }
+    private function shipping(array $variant):void
+    {
+        $map=$this->repo->map('variant',$variant['id']);$id=(int)$map['local_id'];$local=['requires_shipping'=>$this->native->requiresShipping($id)];$source=['requires_shipping'=>(bool)$variant['inventoryItem']['requiresShipping']];$stored=get_post_meta($id,'_inklura_shopify_shipping_state',true);$state=is_array($stored)?$stored:[];
+        if($local!==$source){
+            if(!$state)throw new Failure('shipping_flag_baseline_needs_review');$direction=Model::direction(Model::hash($local),Model::hash($source),$state);
+            if($direction==='push'){
+                if(($this->config['catalog_direction']??'import')!=='both')throw new Failure('native_shipping_flag_needs_review');
+                $this->api->mutation('productVariantsBulkUpdate','mutation InkluraVariantShipping($id:ID!,$variants:[ProductVariantsBulkInput!]!){productVariantsBulkUpdate(productId:$id,variants:$variants,allowPartialUpdates:false){productVariants{id}userErrors{field message}}}',['id'=>$map['parent_id'],'variants'=>[['id'=>$variant['id'],'inventoryItem'=>['requiresShipping'=>$local['requires_shipping']]]]]);$source=$local;
+            }elseif($direction==='pull'){$this->native->setRequiresShipping($id,$source['requires_shipping']);$local=$source;}
+        }
+        update_post_meta($id,'_inklura_shopify_shipping_state',['local_hash'=>Model::hash($local),'remote_hash'=>Model::hash($source)]);
     }
     private function taxes(array $variant):void
     {
@@ -291,5 +303,10 @@ final class Connector
         $value=$this->api->query('query InkluraOrder($id:ID!) { order(id:$id) { '.Model::ORDER_FIELDS.' } }',['id'=>Client::gid('Order',$remote)]);
         if (!is_array($value['order'] ?? null)) { throw new Failure('source_order_missing'); }
         if (($this->config['mode'] ?? '')==='live') { $this->native->applyOrder($value['order'],$this->repo); }
+        if(!empty($this->config['order_details'])){
+            $details=$this->api->query('query InkluraOrderDetails($id:ID!){order(id:$id){'.OrderDetails::FIELDS.'}}',['id'=>$remote]);
+            if(!is_array($details['order']??null))throw new Failure('source_order_missing');OrderDetails::projection($details['order'],get_woocommerce_currency());
+            if(($this->config['mode']??'')==='live')OrderDetails::apply($details['order'],$this->repo);
+        }
     }
 }

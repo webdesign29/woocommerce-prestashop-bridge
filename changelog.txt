@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-10-20 - version 0.8.7
+* Source order history, physical/virtual shipping flags and special-product guards.
+
 2026-10-20 - version 0.8.6
 * Compatible unlimited promotions and signed customer-scoped read-only KerAwen account page.
 

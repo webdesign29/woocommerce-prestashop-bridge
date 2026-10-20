@@ -2,6 +2,7 @@
 /** In-memory Shopify API emulator. Only native Woo/MySQL is real in the native suite. */
 final class ShopifyFixture
 {
+    public $orderDetails=[];
     public $promotions=[],$loseCreatePromotionReply=false;
     public $products=[],$customers=[],$orders=[],$requests=[],$inventoryKeys=[],$loseInventoryReply=false;
     public $shop='one.myshopify.com',$location='gid://shopify/Location/1';
@@ -11,7 +12,7 @@ final class ShopifyFixture
     {
         return ['id'=>$id,'title'=>'Shopify fixture '.$sku,'descriptionHtml'=>'<p>Native fixture</p>','status'=>'ACTIVE','tags'=>[],'images'=>['nodes'=>[],'pageInfo'=>['hasNextPage'=>false]],'collections'=>['nodes'=>[],'pageInfo'=>['hasNextPage'=>false]],'options'=>[['name'=>'Title','values'=>['Default Title']]],
             'variants'=>['nodes'=>[['id'=>$variant,'title'=>'Default Title','sku'=>$sku,'barcode'=>'','price'=>'12.5','compareAtPrice'=>null,'taxable'=>false,'selectedOptions'=>[['name'=>'Title','value'=>'Default Title']],
-                'inventoryItem'=>['id'=>$item,'tracked'=>true,'inventoryLevel'=>['quantities'=>[['name'=>'available','quantity'=>$quantity]]]]]],'pageInfo'=>['hasNextPage'=>false]]];
+                'inventoryItem'=>['id'=>$item,'tracked'=>true,'requiresShipping'=>true,'inventoryLevel'=>['quantities'=>[['name'=>'available','quantity'=>$quantity]]]]]],'pageInfo'=>['hasNextPage'=>false]]];
     }
     public function promotion(string $id,array $input):array
     {
@@ -40,7 +41,7 @@ final class ShopifyFixture
             foreach($p['variants'] as $n=>$inputVariant){
                 $variant=$this->product($id,$vid.(string)$n,$iid.(string)$n,$inputVariant['inventoryItem']['sku'],0)['variants']['nodes'][0];
                 foreach(['taxable','price','compareAtPrice','barcode'] as $field){$variant[$field]=$inputVariant[$field];}
-                $variant['selectedOptions']=array_map(static function($o){return ['name'=>$o['optionName'],'value'=>$o['name']];},$inputVariant['optionValues']);$variant['inventoryItem']['tracked']=$inputVariant['inventoryItem']['tracked'];
+                $variant['selectedOptions']=array_map(static function($o){return ['name'=>$o['optionName'],'value'=>$o['name']];},$inputVariant['optionValues']);$variant['inventoryItem']['tracked']=$inputVariant['inventoryItem']['tracked'];$variant['inventoryItem']['requiresShipping']=$inputVariant['inventoryItem']['requiresShipping'];
                 $row['variants']['nodes'][]=$variant;
             }
             $row['variants']['nodes']=array_reverse($row['variants']['nodes']);
@@ -54,8 +55,8 @@ final class ShopifyFixture
             $key=strpos($query,'products(')!==false?'products':(strpos($query,'customers(')!==false?'customers':'orders');$rows=$this->$key;
             $data=[$key=>['nodes'=>array_map(static function($r){return ['id'=>$r['id'],'updatedAt'=>$r['updatedAt']??'fixture-stable'];},array_values($rows)),'pageInfo'=>['hasNextPage'=>false,'endCursor'=>null]]];
         } elseif (strpos($query,'InkluraProductUpdate')!==false) { if(strpos($query,'userErrors { code')!==false)throw new RuntimeException('UserError has no code field');$p=$v['product'];$this->products[$p['id']]['title']=$p['title'];$this->products[$p['id']]['descriptionHtml']=$p['descriptionHtml'];$data=['productUpdate'=>['product'=>['id'=>$p['id']],'userErrors'=>[]]]; }
-        elseif ((strpos($query,'InkluraVariantUpdate')!==false || strpos($query,'InkluraVariantTax')!==false)) {
-            foreach($v['variants'] as $change){foreach($this->products[$v['id']]['variants']['nodes'] as &$row){if($row['id']!==$change['id'])continue;foreach(['price','compareAtPrice','barcode','taxable'] as $field){if(array_key_exists($field,$change))$row[$field]=$change[$field];}if(isset($change['inventoryItem']['sku']))$row['sku']=$change['inventoryItem']['sku'];}unset($row);}
+        elseif ((strpos($query,'InkluraVariantUpdate')!==false || strpos($query,'InkluraVariantTax')!==false || strpos($query,'InkluraVariantShipping')!==false)) {
+            foreach($v['variants'] as $change){foreach($this->products[$v['id']]['variants']['nodes'] as &$row){if($row['id']!==$change['id'])continue;foreach(['price','compareAtPrice','barcode','taxable'] as $field){if(array_key_exists($field,$change))$row[$field]=$change[$field];}if(isset($change['inventoryItem']['sku']))$row['sku']=$change['inventoryItem']['sku'];if(isset($change['inventoryItem']['requiresShipping']))$row['inventoryItem']['requiresShipping']=$change['inventoryItem']['requiresShipping'];}unset($row);}
             $data=['productVariantsBulkUpdate'=>['productVariants'=>[],'userErrors'=>[]]];
         } elseif (strpos($query,'InkluraCatalogueExtras')!==false) { $data=['product'=>$this->products[$v['id']]??null];
         } elseif (strpos($query,'InkluraTagsUpdate')!==false) { $this->products[$v['product']['id']]['tags']=$v['product']['tags'];$data=['productUpdate'=>['product'=>$this->products[$v['product']['id']],'userErrors'=>[]]];
@@ -71,6 +72,7 @@ final class ShopifyFixture
             $data=[$create?'customerAddressCreate':'customerAddressUpdate'=>['address'=>['id'=>$addressId],'userErrors'=>[]]];
             if($this->loseAddressReply){$this->loseAddressReply=false;return ['status'=>0,'body'=>''];}
         } elseif (strpos($query,'InkluraCustomer(')!==false) { $data=['customer'=>$this->customers[$v['id']] ?? null]; }
+        elseif (strpos($query,'InkluraOrderDetails(')!==false) { $data=['order'=>$this->orderDetails[$v['id']]??['id'=>$v['id'],'fulfillments'=>[],'refunds'=>[],'transactions'=>[]]]; }
         elseif (strpos($query,'InkluraOrder(')!==false) { $data=['order'=>$this->orders[$v['id']] ?? null]; }
         elseif (strpos($query,'InkluraInventory(')!==false) {
             $key=$v['key'];$change=$v['input']['quantities'][0];if(!array_key_exists('changeFromQuantity',$change) || array_key_exists('compareQuantity',$change))throw new RuntimeException('2026-10 stock input contract mismatch');

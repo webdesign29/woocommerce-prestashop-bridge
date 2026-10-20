@@ -66,7 +66,7 @@ final class Woo
                 $v->set_attributes($attrs); $v->update_meta_data('_inklura_shopify_options',$dataVariant['attributes']);
             }
             $v->set_sku($dataVariant['sku']); $v->set_global_unique_id($dataVariant['barcode']);
-            if (!$vm) { $v->set_tax_status(!empty($source['taxable'])?'taxable':'none'); }
+            if (!$vm) { $v->set_tax_status(!empty($source['taxable'])?'taxable':'none');$v->set_virtual(!($source['inventoryItem']['requiresShipping']??true)); }
             $v->set_regular_price($dataVariant['compare_at'] !== '' ? $dataVariant['compare_at'] : $dataVariant['price']);
             $v->set_sale_price($dataVariant['compare_at'] !== '' ? $dataVariant['price'] : '');
             $v->set_price($dataVariant['price']); $v->set_date_on_sale_from(null); $v->set_date_on_sale_to(null);
@@ -139,6 +139,8 @@ final class Woo
         if ($known!=='' && $known!==$remote) { throw new Failure('native_customer_identity_changed'); }
         update_user_meta($id,'_inklura_shopify_gid',$remote);
     }
+    public function requiresShipping(int $id):bool{$p=wc_get_product($id);if(!$p)throw new Failure('native_product_missing');return !$p->is_virtual();}
+    public function setRequiresShipping(int $id,bool $required):void{$p=wc_get_product($id);if(!$p)throw new Failure('native_product_missing');$p->set_virtual(!$required);$p->save();}
     public function taxable(int $id):bool { $p=wc_get_product($id);if(!$p)throw new Failure('native_product_missing');return $p->get_tax_status('edit')==='taxable'; }
     public function setTaxable(int $id,bool $taxable):void { $p=wc_get_product($id);if(!$p)throw new Failure('native_product_missing');if($p->is_type('variation')){$p=wc_get_product($p->get_parent_id());if(!$p)throw new Failure('native_product_missing');}$p->set_tax_status($taxable?'taxable':'none');$p->save(); }
     public function exportProduct(int $id):array
@@ -147,11 +149,12 @@ final class Woo
         if (!$p || !in_array($p->get_type(),['simple','variable'],true)) { throw new Failure('unsupported_native_product'); }
         $children=$p->is_type('variable')?$p->get_children():[$id];
         if (!$children || count($children)>100) { throw new Failure('product_variant_count_needs_review'); }
+        $this->assertFinancialProducts($children);
         $variants=[];$native=[];$options=[];$seen=[];
         foreach ($children as $child) {
             $v=wc_get_product($child);
             if (!$v || $v->get_date_on_sale_from() || $v->get_date_on_sale_to()) { throw new Failure('scheduled_price_needs_review'); }
-            if ($v->is_virtual() || $v->is_downloadable()) { throw new Failure('digital_product_export_needs_review'); }
+            if ($v->is_downloadable()) { throw new Failure('digital_product_export_needs_review'); }
             if ($p->is_type('variable') && (!$v->is_type('variation') || $v->get_parent_id()!==$id || $v->get_status('edit')!=='publish')) { throw new Failure('inactive_variant_needs_review'); }
             $attrs=$p->is_type('variable')?$this->variationOptions($p,$v):['Title'=>'Default Title'];
             $key=Model::hash($attrs);
@@ -160,12 +163,21 @@ final class Woo
             foreach ($attrs as $name=>$value) { $options[$name][$value]=true; $values[]=['optionName'=>(string)$name,'name'=>$value]; }
             $regular=Model::money((string)$v->get_regular_price('edit'));$sale=(string)$v->get_sale_price('edit');$quantity=$this->quantity((int)$child);
             $variants[]=['optionValues'=>$values,'price'=>$sale!==''?Model::money($sale):$regular,'compareAtPrice'=>$sale!==''?$regular:null,
-                'barcode'=>(string)$v->get_global_unique_id('edit'),'taxable'=>$v->get_tax_status('edit')==='taxable','inventoryItem'=>['sku'=>(string)$v->get_sku('edit'),'tracked'=>$quantity!==null]];
+                'barcode'=>(string)$v->get_global_unique_id('edit'),'taxable'=>$v->get_tax_status('edit')==='taxable','inventoryItem'=>['sku'=>(string)$v->get_sku('edit'),'tracked'=>$quantity!==null,'requiresShipping'=>!$v->is_virtual()]];
             $native[]=['id'=>(int)$child,'quantity'=>$quantity,'attributes'=>$attrs];
         }
         $productOptions=[];
         foreach ($options as $name=>$values) { $productOptions[]=['name'=>(string)$name,'values'=>array_map(static function($name){return ['name'=>(string)$name];},array_keys($values))]; }
         return ['title'=>$p->get_name('edit'),'descriptionHtml'=>$p->get_description('edit'),'status'=>'DRAFT','native_variants'=>$native,'productOptions'=>$productOptions,'variants'=>$variants];
+    }
+    private function assertFinancialProducts(array $ids):void
+    {
+        if(!class_exists('Inklura\\CommercePro\\WooPlugin'))return;
+        $commerce=new \Inklura\CommercePro\WooPlugin();if(empty($commerce->config()['gift_cards']['enabled']))return;
+        $keys=[];foreach($ids as$id){$v=wc_get_product($id);if(!$v)throw new Failure('native_product_missing');$keys[]=\wd29_bridge()->identity($v->is_type('variation')?'variant':'product',(int)$id);}
+        try{$reply=$commerce->financeRequest('product_features',['products'=>$keys]);}
+        catch(\Throwable $error){throw new Failure('product_authority_unavailable',60);}
+        foreach($keys as$key){$flag=$reply['products'][$key]['gift_card']??null;if(!is_bool($flag))throw new Failure('product_authority_unavailable',60);if($flag)throw new Failure('gift_card_product_needs_authority_review');}
     }
     /** Resolve taxonomy slugs to the same displayed option values used by Shopify. */
     private function variationOptions($parent,$variation):array

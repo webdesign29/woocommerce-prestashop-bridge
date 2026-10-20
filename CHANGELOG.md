@@ -1,3 +1,9 @@
+# 0.8.7 — 2026-10-20
+
+- Add optional source fulfillment/tracking, refund and transaction history to native Shopify consultation orders, without creating a second payment, refund or stock movement. Preserve source record IDs and stop on disappearing or locally modified history.
+- Preserve physical/virtual shipping requirements for new imports/exports and add optional mapped flag reconciliation with independent baselines. Non-downloadable virtual services can be exported.
+- Reject Shopify gift-card, subscription-only and component-bundle products rather than converting their financial or fulfillment behavior. When Commerce Pro gift-card features are enabled, verify native product flags with the KerAwen authority before new Woo exports.
+
 # 0.8.6 — 2026-10-20
 
 - Add optional ordinary coupon synchronization and explicit/opt-in creation: unlimited single-code, all-customer/all-product, non-stacking percent/fixed-cart/fixed-item promotions. Preserve code identity and recover ambiguous creates using a persisted random provenance marker.

@@ -62,7 +62,7 @@ trait Exports
                 foreach ($data['native_variants'] as $n=>$native) { if (Model::hash($native['attributes'])===Model::hash($variant['attributes'])) { if($found!==null)throw new Failure('ambiguous_variant_options');$found=$n; } }
                 if ($found===null || isset($used[$found])) { throw new Failure('created_product_needs_review'); } $used[$found]=true;
                 $wanted=$data['variants'][$found];$source=$row['variants']['nodes'][$index];
-                if ($variant['sku']!==$wanted['inventoryItem']['sku'] || $variant['price']!==$wanted['price'] || $variant['compare_at']!==($wanted['compareAtPrice']??'') || $variant['barcode']!==$wanted['barcode'] || (bool)$source['taxable']!==$wanted['taxable'] || (bool)$source['inventoryItem']['tracked']!==$wanted['inventoryItem']['tracked']) { throw new Failure('created_product_needs_review'); }
+                if ($variant['sku']!==$wanted['inventoryItem']['sku'] || $variant['price']!==$wanted['price'] || $variant['compare_at']!==($wanted['compareAtPrice']??'') || $variant['barcode']!==$wanted['barcode'] || (bool)$source['taxable']!==$wanted['taxable'] || (bool)$source['inventoryItem']['tracked']!==$wanted['inventoryItem']['tracked'] || (bool)$source['inventoryItem']['requiresShipping']!==$wanted['inventoryItem']['requiresShipping']) { throw new Failure('created_product_needs_review'); }
                 $matches[]=['remote'=>Client::gid('ProductVariant',$variant['id']),'item'=>Client::gid('InventoryItem',$source['inventoryItem']['id']),'native'=>$data['native_variants'][$found]];
             }
             $remote=Client::gid('Product',$row['id']);
