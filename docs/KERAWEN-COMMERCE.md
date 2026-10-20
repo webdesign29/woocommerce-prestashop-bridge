@@ -4,6 +4,7 @@ Demo inspection: PrestaShop 8.2.4, KerAwen 2.11.9 and its `loyalty` module 2.2.2
 
 ## Implemented
 
+- Registered PrestaShop originals remain eligible for capture and manual comparison after Woo purchases. The mirrored-order exclusion applies only to guest customers created for mirrors; linked imported accounts retain their explicit origin.
 - Registered contacts are linked through explicit canonical identities and `account_links`, never matched by email. Creating, updating and replaying a registered order preserves that account, including a customer originally copied from the other store. Guests remain guests.
 - Native customer copies receive account activation changes. Disabled PrestaShop imports cannot authenticate in WordPress with passwords or existing login cookies. Passwords, sessions, marketing consent and privileged roles are not copied. Historical order identity survives deactivation.
 - Automatic and manual customer updates check the previous native copy before writing. Local profile, identity or role changes require review. Deleted source accounts are retained and disabled rather than deleted.

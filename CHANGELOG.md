@@ -1,3 +1,8 @@
+## 0.7.10
+
+- Les clients inscrits d’origine PrestaShop restent dans les captures et comparaisons après un achat WooCommerce ; seuls les invités créés pour un miroir et les comptes importés sont exclus.
+- Régression exécutant les requêtes de l’adaptateur réel : clients inscrits, désactivés, supprimés, invités, comptes liés, achats natifs/miroirs et pagination.
+
 ## 0.7.9
 
 - Les archives utilisent la date du commit de publication (ou `SOURCE_DATE_EPOCH`) ; la mise à niveau PrestaShop invalide explicitement l’OPcache des fichiers du module afin de ne pas conserver d’anciens fichiers inclus après import.
