@@ -1,3 +1,9 @@
+# 0.8.3 — 2026-10-20
+
+- Export simple and variable Woo products with exact option-tuple binding, per-variant stock journals and recovery after lost create responses. Reject ambiguous wildcard or disabled variations.
+- Add configurable customer default-address updates and creation; include recipient names in address baselines without silently upgrading old edits.
+- Add optional two-way product tags, additive Shopify CDN image imports and collection-to-category imports. Preserve existing native media/categories; isolate new feature baselines from existing core mappings.
+
 # 0.8.2 — 2026-10-20
 
 - Request only supported ProductUpdate UserError fields. Preserve native taxable/exempt flags on export and import, and reconcile flag-only changes separately from catalogue prices.

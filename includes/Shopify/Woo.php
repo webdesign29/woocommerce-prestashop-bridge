@@ -19,11 +19,8 @@ final class Woo
             $attrs = [];
             if ($v->is_type('variation')) {
                 $stored = (array)$v->get_meta('_inklura_shopify_options');
-                foreach ($stored as $name=>$value) {
-                    $native = $v->get_attribute(sanitize_title($name));
-                    if ($native !== $value) { throw new Failure('variant_options_need_review'); }
-                    $attrs[$name] = $value;
-                }
+                $attrs = $this->variationOptions($p,$v);
+                if ($attrs !== $stored) { throw new Failure('variant_options_need_review'); }
             } else { $attrs = ['Title'=>'Default Title']; }
             $regular = (string)$v->get_regular_price('edit'); $sale = (string)$v->get_sale_price('edit');
             if ($v->get_date_on_sale_from() || $v->get_date_on_sale_to()) { throw new Failure('scheduled_price_needs_review'); }
@@ -146,11 +143,90 @@ final class Woo
     public function exportProduct(int $id):array
     {
         $p=wc_get_product($id);
-        if (!$p || !$p->is_type('simple') || $p->get_date_on_sale_from() || $p->get_date_on_sale_to()) { throw new Failure('new_product_export_requires_simple_product'); }
-        $regular=Model::money((string)$p->get_regular_price('edit'));$sale=(string)$p->get_sale_price('edit');$quantity=$this->quantity($id);
-        return ['title'=>$p->get_name('edit'),'descriptionHtml'=>$p->get_description('edit'),'status'=>'DRAFT','native_quantity'=>$quantity,
-            'productOptions'=>[['name'=>'Title','values'=>[['name'=>'Default Title']]]],
-            'variants'=>[['optionValues'=>[['optionName'=>'Title','name'=>'Default Title']],'price'=>$sale!==''?Model::money($sale):$regular,'compareAtPrice'=>$sale!==''?$regular:null,
-                'barcode'=>(string)$p->get_global_unique_id('edit'),'taxable'=>$p->get_tax_status('edit')==='taxable','inventoryItem'=>['sku'=>(string)$p->get_sku('edit'),'tracked'=>$quantity!==null]]]];
+        if (!$p || !in_array($p->get_type(),['simple','variable'],true)) { throw new Failure('unsupported_native_product'); }
+        $children=$p->is_type('variable')?$p->get_children():[$id];
+        if (!$children || count($children)>100) { throw new Failure('product_variant_count_needs_review'); }
+        $variants=[];$native=[];$options=[];$seen=[];
+        foreach ($children as $child) {
+            $v=wc_get_product($child);
+            if (!$v || $v->get_date_on_sale_from() || $v->get_date_on_sale_to()) { throw new Failure('scheduled_price_needs_review'); }
+            if ($v->is_virtual() || $v->is_downloadable()) { throw new Failure('digital_product_export_needs_review'); }
+            if ($p->is_type('variable') && (!$v->is_type('variation') || $v->get_parent_id()!==$id || $v->get_status('edit')!=='publish')) { throw new Failure('inactive_variant_needs_review'); }
+            $attrs=$p->is_type('variable')?$this->variationOptions($p,$v):['Title'=>'Default Title'];
+            $key=Model::hash($attrs);
+            if (isset($seen[$key])) { throw new Failure('ambiguous_variant_options'); } $seen[$key]=true;
+            $values=[];
+            foreach ($attrs as $name=>$value) { $options[$name][$value]=true; $values[]=['optionName'=>(string)$name,'name'=>$value]; }
+            $regular=Model::money((string)$v->get_regular_price('edit'));$sale=(string)$v->get_sale_price('edit');$quantity=$this->quantity((int)$child);
+            $variants[]=['optionValues'=>$values,'price'=>$sale!==''?Model::money($sale):$regular,'compareAtPrice'=>$sale!==''?$regular:null,
+                'barcode'=>(string)$v->get_global_unique_id('edit'),'taxable'=>$v->get_tax_status('edit')==='taxable','inventoryItem'=>['sku'=>(string)$v->get_sku('edit'),'tracked'=>$quantity!==null]];
+            $native[]=['id'=>(int)$child,'quantity'=>$quantity,'attributes'=>$attrs];
+        }
+        $productOptions=[];
+        foreach ($options as $name=>$values) { $productOptions[]=['name'=>(string)$name,'values'=>array_map(static function($name){return ['name'=>(string)$name];},array_keys($values))]; }
+        return ['title'=>$p->get_name('edit'),'descriptionHtml'=>$p->get_description('edit'),'status'=>'DRAFT','native_variants'=>$native,'productOptions'=>$productOptions,'variants'=>$variants];
+    }
+    /** Resolve taxonomy slugs to the same displayed option values used by Shopify. */
+    private function variationOptions($parent,$variation):array
+    {
+        $out=[];$values=$variation->get_attributes('edit');
+        foreach ($parent->get_attributes('edit') as $attribute) {
+            if (!$attribute->get_variation()) { continue; }
+            $key=sanitize_title($attribute->get_name());$value=(string)($values[$key] ?? '');
+            if ($value==='') { throw new Failure('wildcard_variant_options_need_review'); }
+            $name=$attribute->is_taxonomy()?wc_attribute_label($attribute->get_name(),$parent):$attribute->get_name();
+            if ($attribute->is_taxonomy()) { $term=get_term_by('slug',$value,$attribute->get_name());if(!$term || is_wp_error($term))throw new Failure('variant_term_missing');$value=$term->name; }
+            if (isset($out[$name])) { throw new Failure('ambiguous_variant_options'); } $out[$name]=$value;
+        }
+        if (!$out || count($out)>3) { throw new Failure('unsupported_product_options'); } return $out;
+    }
+    public function markVariantOptions(int $id,array $attributes):void
+    {
+        $v=wc_get_product($id);if(!$v)throw new Failure('native_product_missing');
+        if($v->is_type('variation')){$v->update_meta_data('_inklura_shopify_options',$attributes);$v->save();}
+    }
+    public function tags(int $id):array
+    {
+        $terms=wp_get_post_terms($id,'product_tag',['fields'=>'names']);if(is_wp_error($terms))throw new Failure('native_product_tags_unavailable');return Model::tags($terms);
+    }
+    public function setTags(int $id,array $tags):void
+    {
+        $ids=[];
+        foreach($tags as $name){$term=term_exists($name,'product_tag');if(!$term)$term=wp_insert_term($name,'product_tag');if(is_wp_error($term))throw new Failure('product_tag_translation_needs_review');$native=get_term((int)$term['term_id'],'product_tag');if(!$native||$native->name!==$name)throw new Failure('product_tag_translation_needs_review');$ids[]=(int)$term['term_id'];}
+        if(is_wp_error(wp_set_object_terms($id,$ids,'product_tag',false)))throw new Failure('native_product_tags_update_failed');
+    }
+    public function importCollections(int $id,array $rows,string $shop):void
+    {
+        if(!$rows)return;
+        $rootSlug='inklura-shopify-'.substr(hash('sha256',$shop),0,16);$root=get_term_by('slug',$rootSlug,'product_cat');
+        if(!$root){$created=wp_insert_term('Shopify collections','product_cat',['slug'=>$rootSlug]);if(is_wp_error($created))throw new Failure('collection_root_needs_review');$root=get_term((int)$created['term_id'],'product_cat');update_term_meta($root->term_id,'_inklura_shopify_root',$shop);}
+        if(get_term_meta($root->term_id,'_inklura_shopify_root',true)!==$shop)throw new Failure('collection_root_needs_review');
+        $ids=[];
+        foreach($rows as $row){
+            $gid=Client::gid('Collection',$row['id']);$key=hash('sha256',$shop.':'.$gid);$slug='shopify-'.substr($key,0,24);$term=get_term_by('slug',$slug,'product_cat');
+            if(!$term){$created=wp_insert_term($row['title'],'product_cat',['slug'=>$slug,'parent'=>(int)$root->term_id]);if(is_wp_error($created))throw new Failure('collection_term_creation_failed');$term=get_term((int)$created['term_id'],'product_cat');update_term_meta($term->term_id,'_inklura_shopify_collection',$key);update_term_meta($term->term_id,'_inklura_shopify_title',$row['title']);}
+            if(get_term_meta($term->term_id,'_inklura_shopify_collection',true)!==$key)throw new Failure('collection_identity_needs_review');
+            $before=(string)get_term_meta($term->term_id,'_inklura_shopify_title',true);
+            if($term->name!==$row['title']){if($term->name!==$before)throw new Failure('collection_title_needs_review');$changed=wp_update_term($term->term_id,'product_cat',['name'=>$row['title']]);if(is_wp_error($changed))throw new Failure('collection_term_update_failed');update_term_meta($term->term_id,'_inklura_shopify_title',$row['title']);}
+            $ids[]=(int)$term->term_id;
+        }
+        // Flat collections add categories without erasing local or historical assignments.
+        if($ids && is_wp_error(wp_set_object_terms($id,$ids,'product_cat',true)))throw new Failure('collection_assignment_failed');
+    }
+    public function importImages(int $id,array $rows):void
+    {
+        if(!$rows)return;
+        require_once ABSPATH.'wp-admin/includes/file.php';require_once ABSPATH.'wp-admin/includes/media.php';require_once ABSPATH.'wp-admin/includes/image.php';
+        $images=[];
+        foreach($rows as $row){
+            $url=Model::imageUrl($row['url']);$key=hash('sha256',$row['id'].':'.$url);
+            $existing=get_posts(['post_type'=>'attachment','post_status'=>'inherit','numberposts'=>2,'meta_key'=>'_inklura_shopify_image','meta_value'=>$key,'fields'=>'ids']);
+            if(count($existing)>1)throw new Failure('media_identity_needs_review');
+            if($existing){$images[]=(int)$existing[0];continue;}
+            $bytes=\WD29\Bridge\Protocol::imageBytes($url,'https://cdn.shopify.com');$info=getimagesizefromstring($bytes);$extension=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'][$info['mime']];$tmp=wp_tempnam('inklura-shopify-image');
+            try{if(!$tmp||file_put_contents($tmp,$bytes)===false)throw new Failure('media_staging_failed');$attachment=media_handle_sideload(['name'=>$key.'.'.$extension,'tmp_name'=>$tmp],$id);if(is_wp_error($attachment))throw new Failure('media_import_failed');update_post_meta($attachment,'_inklura_shopify_image',$key);update_post_meta($attachment,'_wp_attachment_image_alt',sanitize_text_field($row['altText']??''));$images[]=(int)$attachment;}
+            finally{if($tmp&&is_file($tmp))unlink($tmp);}
+        }
+        $p=wc_get_product($id);\WD29\Bridge\Gallery::apply($p,$images,false);$p->save();
     }
 }

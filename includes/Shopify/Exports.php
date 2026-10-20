@@ -39,26 +39,43 @@ trait Exports
                 $row=$created['customer'] ?? null;
             }
             if (!$row || Model::customer($row)['email']!==$data['email'] || Model::customer($row)['first_name']!==$data['first_name'] || Model::customer($row)['last_name']!==$data['last_name']) { throw new Failure('created_customer_needs_review'); }
+            if (($this->config['customer_address_direction']??'import')==='both' && trim($data['billing']['address_1'])!=='') { $row=$this->pushAddress($row,$data['billing']); }
             $remote=Client::gid('Customer',$row['id']); $this->native->markCustomer($id,$remote); $this->repo->bind('customer',$remote,$id); $this->repo->hashes('customer',$remote,$data,Model::customer($row));
         } else {
             $result=$this->api->query('query InkluraProductLookup($identifier:ProductIdentifierInput!,$location:ID!) { productByIdentifier(identifier:$identifier) { '.Model::PRODUCT_FIELDS.' } }',['identifier'=>$identifier,'location'=>$this->config['location']]);
             $row=$result['productByIdentifier'] ?? null;
             if (!$row) {
-                $input=$data; unset($input['native_quantity']);
-                $input['variants'][0]['inventoryQuantities']=[];
-                if ($data['native_quantity']!==null) { $input['variants'][0]['inventoryQuantities']=[['locationId'=>$this->config['location'],'name'=>'available','quantity'=>0]]; }
+                $input=$data; unset($input['native_variants']);
+                foreach ($input['variants'] as $index=>&$variant) {
+                    $variant['inventoryQuantities']=$data['native_variants'][$index]['quantity']===null?[]:[['locationId'=>$this->config['location'],'name'=>'available','quantity'=>0]];
+                } unset($variant);
                 $created=$this->api->mutation('productSet','mutation InkluraProductCreate($identifier:ProductSetIdentifiers!,$input:ProductSetInput!,$location:ID!) { productSet(identifier:$identifier,input:$input,synchronous:true) { product { '.Model::PRODUCT_FIELDS.' } userErrors { code field message } } }',['identifier'=>$identifier,'input'=>$input,'location'=>$this->config['location']]);
                 $row=$created['product'] ?? null;
             }
             if (!$row) { throw new Failure('created_product_missing'); }
-            $projection=Model::product($row); $variant=$projection['variants'][0] ?? [];
-            if (count($projection['variants'])!==1 || $projection['title']!==$data['title'] || $projection['description']!==$data['descriptionHtml'] || $variant['sku']!==$data['variants'][0]['inventoryItem']['sku'] || $variant['price']!==$data['variants'][0]['price']) { throw new Failure('created_product_needs_review'); }
-            $remote=Client::gid('Product',$row['id']);$remoteVariant=Client::gid('ProductVariant',$variant['id']);$item=Client::gid('InventoryItem',$row['variants']['nodes'][0]['inventoryItem']['id']);
+            $projection=Model::product($row);
+            if (count($projection['variants'])!==count($data['variants']) || $projection['title']!==$data['title'] || $projection['description']!==$data['descriptionHtml']) { throw new Failure('created_product_needs_review'); }
+            // Shopify can reorder variants. Bind exact option tuples, never position, SKU or price.
+            $matches=[];$used=[];
+            foreach ($projection['variants'] as $index=>$variant) {
+                $found=null;
+                foreach ($data['native_variants'] as $n=>$native) { if (Model::hash($native['attributes'])===Model::hash($variant['attributes'])) { if($found!==null)throw new Failure('ambiguous_variant_options');$found=$n; } }
+                if ($found===null || isset($used[$found])) { throw new Failure('created_product_needs_review'); } $used[$found]=true;
+                $wanted=$data['variants'][$found];$source=$row['variants']['nodes'][$index];
+                if ($variant['sku']!==$wanted['inventoryItem']['sku'] || $variant['price']!==$wanted['price'] || $variant['compare_at']!==($wanted['compareAtPrice']??'') || $variant['barcode']!==$wanted['barcode'] || (bool)$source['taxable']!==$wanted['taxable'] || (bool)$source['inventoryItem']['tracked']!==$wanted['inventoryItem']['tracked']) { throw new Failure('created_product_needs_review'); }
+                $matches[]=['remote'=>Client::gid('ProductVariant',$variant['id']),'item'=>Client::gid('InventoryItem',$source['inventoryItem']['id']),'native'=>$data['native_variants'][$found]];
+            }
+            $remote=Client::gid('Product',$row['id']);
             $this->repo->sql('START TRANSACTION');
             try {
-                $this->repo->bind('product',$remote,$id);$this->repo->bind('variant',$remoteVariant,$id,$remote,$item);
+                $this->repo->bind('product',$remote,$id);
                 // New exported drafts start at zero; the normal journalled stock operation transfers the count.
-                $this->repo->sql("UPDATE {s}map SET quantity=? WHERE kind='variant' AND remote_id=?",[$data['native_quantity']===null?null:0,$remoteVariant]);
+                foreach ($matches as $match) {
+                    $native=$match['native'];$this->native->markVariantOptions($native['id'],$native['attributes']);
+                    $this->repo->bind('variant',$match['remote'],$native['id'],$remote,$match['item']);
+                    $this->repo->sql("UPDATE {s}map SET quantity=? WHERE kind='variant' AND remote_id=?",[$native['quantity']===null?null:0,$match['remote']]);
+                }
+                usort($projection['variants'],static function($a,$b){return strcmp($a['id'],$b['id']);});
                 $this->repo->hashes('product',$remote,$this->native->product($id,$this->repo),$projection);$this->repo->sql('COMMIT');
             } catch (\Throwable $error) { $this->repo->sql('ROLLBACK'); throw $error; }
             $this->repo->enqueue('product',$remote);

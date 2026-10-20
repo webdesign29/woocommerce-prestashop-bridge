@@ -22,6 +22,10 @@ shopify_reject(static function(){Model::stockPlan(null,0,null);},'inventory_mana
 shopify_reject(static function(){Model::stockPlan(2,null,2);},'inventory_management_changed');
 shopify_check(Model::quantity(['inventoryItem'=>['tracked'=>false]])===null,'untracked is not zero');
 shopify_reject(static function(){Model::quantity(['inventoryItem'=>['tracked'=>true,'inventoryLevel'=>null]]);},'inventory_not_at_selected_location');
+shopify_check(Model::imageUrl('https://cdn.shopify.com/s/files/1/example.png')==='https://cdn.shopify.com/s/files/1/example.png','Shopify CDN URL accepted');
+foreach(['https://127.0.0.1/s/files/a.png','https://cdn.shopify.com.evil.test/s/files/a.png','http://cdn.shopify.com/s/files/a.png','https://cdn.shopify.com/admin/a.png','https://user@cdn.shopify.com/s/files/a.png'] as $url){shopify_reject(static function()use($url){Model::imageUrl($url);},'unsupported_shopify_image_host');}
+shopify_check(Model::fullAddressHash(['first_name'=>'A','last_name'=>'B'])!==Model::fullAddressHash(['first_name'=>'C','last_name'=>'B']),'address recipient participates in baseline');
+shopify_reject(static function(){Model::addressInput(['address_1'=>'Street','country'=>'']);},'customer_address_incomplete');
 $config=['shop'=>'one.myshopify.com','client_secret'=>str_repeat('secret',6)]; $body='{"id":12}';
 $headers=['shop'=>$config['shop'],'id'=>'dedup-delivery-123456','hmac'=>base64_encode(hash_hmac('sha256',$body,$config['client_secret'],true))];
 shopify_check(Model::verifyWebhook($body,$headers,$config)['id']===12,'raw-body webhook signature');

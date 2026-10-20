@@ -4,6 +4,7 @@ namespace WD29\Bridge\Shopify;
 final class Connector
 {
     use Exports;
+    use Catalog;
     public $repo;
     private $api;
     private $native;
@@ -58,7 +59,8 @@ final class Connector
             }catch(\Throwable $error){$local=['unavailable'=>true];}
         }
         // A periodic full check also covers inventory integrations that fail to advance product.updatedAt.
-        return Model::hash(['updated_at'=>$row['updatedAt']??'','local'=>$local,'sweep'=>$kind==='product'?(int)floor(time()/21600):0]);
+        if($kind==='product' && $map && !empty($this->config['sync_tags'])){$local['tags']=$this->native->tags((int)$map['local_id']);}
+        return Model::hash(['updated_at'=>$row['updatedAt']??'','local'=>$local,'sweep'=>$kind==='product'?(int)floor(time()/21600):0,'features'=>[$this->config['sync_tags']??false,$this->config['import_media']??false,$this->config['import_collections']??false]]);
     }
     public function webhook(string $body, array $headers): void
     {
@@ -159,6 +161,7 @@ final class Connector
             }
         }
         foreach ($row['variants']['nodes'] as $variant) { if(!isset($taxesReady[$variant['id']])){$this->taxes($variant);} $this->inventory($variant,$job); }
+        $this->catalogueExtras($remote);
     }
     private function taxes(array $variant):void
     {
@@ -225,11 +228,20 @@ final class Connector
         if ($direction==='push' && ($this->config['customer_direction'] ?? 'import')!=='both') { throw new Failure('native_customer_edit_needs_review'); }
         if ($direction==='push') {
             $local=$this->native->customer((int)$map['local_id']);
-            // Address/consent ownership is not equivalent between platforms. Only these explicit fields are writable.
-            if (Model::addressHash($local['billing'])!==$map['address_hash']) { throw new Failure('customer_address_needs_review'); }
+            $addressHash=(string)get_user_meta((int)$map['local_id'],'_inklura_shopify_address_hash',true);
+            if ($addressHash==='') {
+                // Upgrade old baselines only when the previously untracked recipient names are still equal.
+                if (Model::addressHash($local['billing'])!==$map['address_hash'] || $local['billing']['first_name']!==$data['billing']['first_name'] || $local['billing']['last_name']!==$data['billing']['last_name']) { throw new Failure('customer_address_baseline_needs_review'); }
+                $addressHash=Model::fullAddressHash($local['billing']);
+            }
+            $addressChanged=Model::fullAddressHash($local['billing'])!==$addressHash;
+            if ($addressChanged && ($this->config['customer_address_direction'] ?? 'import')!=='both') { throw new Failure('customer_address_needs_review'); }
+            if ($addressChanged) { Model::addressInput($local['billing']); }
             $updated=$this->api->mutation('customerUpdate','mutation InkluraCustomerUpdate($input:CustomerInput!) { customerUpdate(input:$input) { customer { '.Model::CUSTOMER_FIELDS.' } userErrors { field message } } }',
                 ['input'=>['id'=>$remote,'firstName'=>$local['first_name'],'lastName'=>$local['last_name'],'email'=>$local['email'],'phone'=>$local['phone']!==''?$local['phone']:null]]);
-            $this->repo->hashes('customer',$remote,$local,Model::customer($updated['customer']));
+            $fresh=$updated['customer'];
+            if ($addressChanged) { $fresh=$this->pushAddress($fresh,$local['billing']); }
+            $this->repo->hashes('customer',$remote,$local,Model::customer($fresh));
         } elseif ($direction==='pull') {
             $this->repo->sql('START TRANSACTION');
             try {
@@ -237,6 +249,21 @@ final class Connector
                 $this->repo->hashes('customer',$remote,$this->native->customer($id),$data); $this->repo->sql('COMMIT');
             } catch (\Throwable $error) { $this->repo->sql('ROLLBACK'); throw $error; }
         }
+    }
+    private function pushAddress(array $row,array $billing):array
+    {
+        if (Model::fullAddressHash(Model::address($row['defaultAddress']??null))===Model::fullAddressHash($billing)) { return $row; }
+        $variables=['customerId'=>$row['id'],'address'=>Model::addressInput($billing)];
+        if (!empty($row['defaultAddress']['id'])) {
+            $variables['addressId']=$row['defaultAddress']['id'];
+            $this->api->mutation('customerAddressUpdate','mutation InkluraAddressUpdate($customerId:ID!,$addressId:ID!,$address:MailingAddressInput!) { customerAddressUpdate(customerId:$customerId,addressId:$addressId,address:$address,setAsDefault:true) { address { id } userErrors { field message } } }',$variables);
+        } else {
+            $this->api->mutation('customerAddressCreate','mutation InkluraAddressCreate($customerId:ID!,$address:MailingAddressInput!) { customerAddressCreate(customerId:$customerId,address:$address,setAsDefault:true) { address { id } userErrors { field message } } }',$variables);
+        }
+        $value=$this->api->query('query InkluraCustomer($id:ID!) { customer(id:$id) { '.Model::CUSTOMER_FIELDS.' } }',['id'=>$row['id']]);
+        $fresh=$value['customer']??null;
+        if (!$fresh || Model::fullAddressHash(Model::address($fresh['defaultAddress']??null))!==Model::fullAddressHash($billing)) { throw new Failure('customer_address_write_needs_review'); }
+        return $fresh;
     }
     private function order(string $remote): void
     {

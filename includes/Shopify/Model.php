@@ -5,7 +5,7 @@ namespace WD29\Bridge\Shopify;
 final class Model
 {
     const PRODUCT_FIELDS = 'id title descriptionHtml status vendor tags options { name values } variants(first:100) { nodes { id title sku barcode price compareAtPrice taxable selectedOptions { name value } inventoryItem { id tracked inventoryLevel(locationId:$location) { quantities(names:["available"]) { name quantity } } } } pageInfo { hasNextPage } }';
-    const CUSTOMER_FIELDS = 'id firstName lastName defaultEmailAddress { emailAddress } defaultPhoneNumber { phoneNumber } defaultAddress { firstName lastName company address1 address2 city zip countryCodeV2 provinceCode phone }';
+    const CUSTOMER_FIELDS = 'id firstName lastName defaultEmailAddress { emailAddress } defaultPhoneNumber { phoneNumber } defaultAddress { id firstName lastName company address1 address2 city zip countryCodeV2 provinceCode phone }';
     const ORDER_FIELDS = 'id name createdAt cancelledAt displayFinancialStatus displayFulfillmentStatus currencyCode taxesIncluded customer { id } billingAddress { firstName lastName company address1 address2 city zip countryCodeV2 provinceCode phone } shippingAddress { firstName lastName company address1 address2 city zip countryCodeV2 provinceCode phone } email totalPriceSet { shopMoney { amount currencyCode } } totalTaxSet { shopMoney { amount currencyCode } } totalRefundedSet { shopMoney { amount currencyCode } } shippingLines(first:20) { nodes { title discountedPriceSet { shopMoney { amount currencyCode } } taxLines { rate title priceSet { shopMoney { amount currencyCode } } } } pageInfo { hasNextPage } } lineItems(first:100) { nodes { id name quantity variant { id product { id } } discountedTotalSet { shopMoney { amount currencyCode } } taxLines { rate title priceSet { shopMoney { amount currencyCode } } } } pageInfo { hasNextPage } }';
 
     public static function hash(array $data): string { return \WD29\Bridge\Protocol::fingerprint($data); }
@@ -29,6 +29,29 @@ final class Model
     public static function addressHash(array $billing): string
     {
         unset($billing['phone'],$billing['first_name'],$billing['last_name']); return self::hash($billing);
+    }
+    public static function fullAddressHash(array $billing):string
+    {
+        // Woo's billing phone is already the shared primary customer phone.
+        unset($billing['phone']);return self::hash($billing);
+    }
+    public static function addressInput(array $billing):array
+    {
+        if (!preg_match('/^[A-Z]{2}$/D',$billing['country'] ?? '') || trim($billing['address_1'] ?? '')==='') { throw new Failure('customer_address_incomplete'); }
+        $out=[];
+        foreach (['firstName'=>'first_name','lastName'=>'last_name','company'=>'company','address1'=>'address_1','address2'=>'address_2','city'=>'city','zip'=>'postcode','countryCode'=>'country','provinceCode'=>'state','phone'=>'phone'] as $to=>$from) { $out[$to]=(string)($billing[$from]??''); }
+        return $out;
+    }
+    public static function tags(array $tags):array
+    {
+        $out=[];foreach($tags as $tag){if(!is_string($tag)||trim($tag)===''||strlen($tag)>255)throw new Failure('invalid_product_tag');$out[]=trim($tag);}
+        $out=array_values(array_unique($out));sort($out,SORT_STRING);return $out;
+    }
+    public static function imageUrl(string $url):string
+    {
+        $parts=parse_url($url);
+        if (!$parts || ($parts['scheme']??'')!=='https' || strtolower($parts['host']??'')!=='cdn.shopify.com' || isset($parts['user']) || isset($parts['pass']) || isset($parts['port']) || strpos($parts['path']??'','/s/files/')!==0) { throw new Failure('unsupported_shopify_image_host'); }
+        return $url;
     }
     public static function product(array $row): array
     {

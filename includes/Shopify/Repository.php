@@ -28,7 +28,10 @@ final class Repository
     public function hashes(string $kind, string $remote, array $local, array $source): void
     {
         $this->sql('UPDATE {s}map SET local_hash=?,remote_hash=? WHERE kind=? AND remote_id=?', [Model::hash($local),Model::hash($source),$kind,$remote]);
-        if ($kind==='customer') { $this->sql('UPDATE {s}map SET address_hash=? WHERE kind=? AND remote_id=?',[Model::addressHash($local['billing']),$kind,$remote]); }
+        if ($kind==='customer') {
+            $this->sql('UPDATE {s}map SET address_hash=? WHERE kind=? AND remote_id=?',[Model::addressHash($local['billing']),$kind,$remote]);
+            $map=$this->map($kind,$remote);update_user_meta((int)$map['local_id'],'_inklura_shopify_address_hash',Model::fullAddressHash($local['billing']));
+        }
     }
     public function enqueue(string $kind, string $remote, ?string $delivery = null): void
     {
