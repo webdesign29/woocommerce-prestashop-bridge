@@ -1,3 +1,7 @@
+# 0.7.11 — 2026-10-20
+
+- Route signed optional Commerce Pro operations and source order proofs through the existing authenticated pairing.
+
 ## 0.7.10
 
 - Les clients inscrits d’origine PrestaShop restent dans les captures et comparaisons après un achat WooCommerce ; seuls les invités créés pour un miroir et les comptes importés sont exclus.

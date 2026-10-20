@@ -237,6 +237,10 @@ final class Engine
     {
         if (($message['source'] ?? '') !== ($this->adapter->site() === 'woo' ? 'ps' : 'woo')) { throw new \RuntimeException('Peer platform mismatch.'); }
         $op = $message['op'] ?? '';
+        if ($op==='commerce_order' || $op==='commerce_finance') {
+            if (!function_exists('inklura_commerce_receive')) { throw new \RuntimeException('Commerce Pro is not available.'); }
+            return \inklura_commerce_receive($this,$message);
+        }
         if ($op === 'health') {
             return ['ok' => true, 'protocol' => Protocol::VERSION, 'platform' => $this->adapter->site(), 'mode' => $this->mode(), 'worker'=>$this->adapter->workerStatus(), 'diagnostics'=>$this->diagnostics()];
         }
