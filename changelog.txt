@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-10-21 - version 0.8.11
+* Match Shopify media and product-image identities before reusing native attachments.
+
 2026-10-21 - version 0.8.10
 * Preserve original native identities when webhooks arrive before export creation recovery completes.
 

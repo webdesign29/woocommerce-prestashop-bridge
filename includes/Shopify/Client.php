@@ -30,7 +30,7 @@ final class Client
 
     public static function gid(string $type, $id): string
     {
-        if (!in_array($type, ['Product','ProductVariant','Customer','Order','InventoryItem','Location','Collection','DiscountCodeNode','DiscountAutomaticNode','Fulfillment','Refund','OrderTransaction'], true)) { throw new Failure('invalid_resource_type'); }
+        if (!in_array($type, ['Product','ProductVariant','ProductImage','Customer','Order','InventoryItem','Location','Collection','DiscountCodeNode','DiscountAutomaticNode','Fulfillment','Refund','OrderTransaction'], true)) { throw new Failure('invalid_resource_type'); }
         $id = (string) $id;
         if (preg_match('/^[1-9][0-9]{0,19}$/D', $id)) { return 'gid://shopify/' . $type . '/' . $id; }
         if (!preg_match('~^gid://shopify/' . $type . '/[1-9][0-9]{0,19}$~D', $id)) { throw new Failure('invalid_resource_id'); }

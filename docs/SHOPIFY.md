@@ -1,4 +1,4 @@
-# Shopify connection (0.8.10)
+# Shopify connection (0.8.11)
 
 This is the demo/development candidate, separate from the public stable Woo/PrestaShop release pair and the Marketplace submission. The core catalogue, customer/address and inventory exchanges have been exercised on the demo. Optional promotion sync and the account proxy are implemented but await additional app authorization and live acceptance there. Real Shopify orders/payments remain untested because the trial requires a subscription before accepting orders.
 

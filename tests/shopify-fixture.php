@@ -46,7 +46,7 @@ final class ShopifyFixture
             }
             $row['sourceIdentity']=['value'=>$key];$row['variants']['nodes']=array_reverse($row['variants']['nodes']);
             $row['media']=['nodes'=>[],'pageInfo'=>['hasNextPage'=>false]];
-            foreach($p['files']??[]as$n=>$file){$image=['id'=>'gid://shopify/ProductImage/'.$seed.$n,'url'=>'https://cdn.shopify.com/s/files/1/fixture/'.$file['filename'],'altText'=>$file['alt']];$row['images']['nodes'][]=$image;$row['media']['nodes'][]=['__typename'=>'MediaImage','id'=>'gid://shopify/MediaImage/'.$seed.$n,'fileStatus'=>'READY','image'=>$image];}
+            foreach($p['files']??[]as$n=>$file){$image=['id'=>'gid://shopify/ProductImage/'.$seed.$n,'url'=>'https://cdn.shopify.com/s/files/1/fixture/'.$file['filename'],'altText'=>$file['alt']];$row['images']['nodes'][]=$image;$row['media']['nodes'][]=['__typename'=>'MediaImage','id'=>'gid://shopify/MediaImage/'.$seed.$n,'fileStatus'=>'READY','image'=>['id'=>'gid://shopify/ImageSource/'.$seed.$n,'url'=>$image['url']]];}
             $this->products[$id]=$row;$this->customProducts[$key]=$id;$data=['productSet'=>['product'=>$row,'userErrors'=>[]]];
             if($this->loseCreateProductReply){$this->loseCreateProductReply=false;return ['status'=>0,'body'=>''];}
         } elseif (strpos($query,'InkluraCreatedImages')!==false) { $data=['product'=>$this->products[$v['id']]??null];

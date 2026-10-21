@@ -1,3 +1,7 @@
+# 0.8.11 — 2026-10-21
+
+- Match ready created media to the product-image view by exact CDN URL before recording native attachment references. Shopify MediaImage.image returns an ImageSource ID, distinct from the ProductImage ID used by catalogue imports.
+
 # 0.8.10 — 2026-10-21
 
 - Defer source notifications for app-owned, unfinished product/customer exports until the explicit export binds the original native record. This covers webhook arrival during image processing and lost creation responses without duplicate native imports or SKU/email collisions.

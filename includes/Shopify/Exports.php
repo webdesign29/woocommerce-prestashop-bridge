@@ -88,7 +88,7 @@ trait Exports
     }
     private function createdProductImages(string $remote,array $images):void
     {
-        $r=$this->api->query('query InkluraCreatedImages($id:ID!){product(id:$id){media(first:20){nodes{__typename ... on MediaImage{id fileStatus image{id url}}}pageInfo{hasNextPage}}}}',['id'=>$remote]);
+        $r=$this->api->query('query InkluraCreatedImages($id:ID!){product(id:$id){media(first:20){nodes{__typename ... on MediaImage{id fileStatus image{id url}}}pageInfo{hasNextPage}} images(first:20){nodes{id url}pageInfo{hasNextPage}}}}',['id'=>$remote]);
         $media=$r['product']['media']??null;
         if(!$media||!empty($media['pageInfo']['hasNextPage'])||count($media['nodes'])!==count($images))throw new Failure('created_media_needs_review');
         $byName=[];
@@ -98,10 +98,17 @@ trait Exports
             $url=Model::imageUrl($item['image']['url']);$name=rawurldecode(basename(parse_url($url,PHP_URL_PATH)));
             if(isset($byName[$name]))throw new Failure('created_media_identity_needs_review');$byName[$name]=$item['image'];
         }
+        $productImages=$r['product']['images']??null;
+        if(!$productImages||!empty($productImages['pageInfo']['hasNextPage']))throw new Failure('created_media_needs_review');
+        if(count($productImages['nodes'])<count($images))throw new Failure('created_media_processing',60);
+        if(count($productImages['nodes'])!==count($images))throw new Failure('created_media_needs_review');
+        $byUrl=[];
+        foreach($productImages['nodes']as$image){$url=Model::imageUrl($image['url']);Client::gid('ProductImage',$image['id']);if(isset($byUrl[$url]))throw new Failure('created_media_identity_needs_review');$byUrl[$url]=$image;}
         $references=[];
         foreach($images as$image){
             $source=$byName[$image['file']['filename']]??null;if(!$source)throw new Failure('created_media_identity_needs_review');
-            $references[]=['id'=>$image['attachment'],'key'=>hash('sha256',$source['id'].':'.$source['url'])];
+            $productImage=$byUrl[$source['url']]??null;if(!$productImage)throw new Failure('created_media_identity_needs_review');
+            $references[]=['id'=>$image['attachment'],'key'=>hash('sha256',$productImage['id'].':'.$productImage['url'])];
         }
         // Reuse native attachments when the subsequent image import sees these Shopify copies.
         foreach($references as$ref){
