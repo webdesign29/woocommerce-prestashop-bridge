@@ -77,7 +77,7 @@ with ZipFile(output, 'w', ZIP_DEFLATED) as archive:
             data = data.replace(b'Text Domain: wd29-bridge', b'Text Domain: inklura-sync')
             data = data.replace(b' * Requires at least: 6.5', b' * Requires at least: 7.0\n * WC requires at least: 11.2.1')
             data = data.replace(b'Plugin URI: https://plugins.inklura.fr/bridge-woocommerce-prestashop', b'Plugin URI: https://woocommerce.com/products/inklura-sync/')
-            data = data.replace('Description: Synchronisation WooCommerce ↔ PrestaShop : catalogue, stocks, commandes et clients.'.encode(), b'Description: Direct synchronization of products, stock, orders and customers between WooCommerce and PrestaShop.')
+            data = re.sub(rb'^ \* Description: .*$', b' * Description: Connect WooCommerce and PrestaShop, with an optional Shopify connection for products, stock, customers and order consultation.', data, count=1, flags=re.M)
         if marketplace and relative.name == 'readme.txt':
             data = data.replace(b'Requires at least: 6.5', b'Requires at least: 7.0')
         add(relative, data)

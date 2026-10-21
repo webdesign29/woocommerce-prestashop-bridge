@@ -182,6 +182,7 @@ final class Admin
         }
         $config=self::config();
         echo '<div class="wrap"><h1>Shopify — Inklura Sync</h1><p>Connexion indépendante de la paire WooCommerce / PrestaShop. Les produits et clients importés utilisent WooCommerce comme relais ; les commandes Shopify restent des copies de consultation sur WooCommerce.</p>';
+        echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page=wd29-bridge')).'">WooCommerce ↔ PrestaShop</a> <a class="button" href="https://plugins.inklura.fr/docs/shopify" target="_blank" rel="noopener noreferrer">Guide Shopify</a></p>';
         if ($message!=='') { echo '<div class="notice notice-info"><p>'.esc_html($message).'</p></div>'; }
         echo '<form method="post">'; wp_nonce_field('inklura_shopify_settings'); echo '<input type="hidden" name="shopify_action" value="save"><table class="form-table"><tbody>';
         self::input('shop','Boutique *.myshopify.com',$config['shop'] ?? '');

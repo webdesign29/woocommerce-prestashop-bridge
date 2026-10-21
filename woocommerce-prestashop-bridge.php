@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Inklura Sync
  * Description: Synchronisation WooCommerce, PrestaShop et Shopify : catalogue, stocks, commandes et clients.
- * Version: 0.8.7
+ * Version: 0.8.8
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -37,7 +37,7 @@ unset($wd29_other_connector);
 // Keep function declarations conditional too: PHP registers unconditional
 // declarations before an early return, which would collide with an older edition.
 if (!defined('WD29_BRIDGE_VERSION')) {
-define('WD29_BRIDGE_VERSION', '0.8.7');
+define('WD29_BRIDGE_VERSION', '0.8.8');
 require_once __DIR__ . '/includes/Protocol.php';
 require_once __DIR__ . '/includes/AdminInput.php';
 require_once __DIR__ . '/includes/Licence.php';
@@ -90,6 +90,7 @@ add_action('init', ['\WD29\Bridge\WooAdapter','registerSourceStatuses']);
 // One admin notice while live mode is paused or the grace period is running (reads one option).
 add_filter('plugin_action_links_' . plugin_basename(__FILE__), function ($links) {
     array_unshift($links, '<a href="' . esc_url(admin_url('admin.php?page=wd29-bridge')) . '">Réglages</a>');
+    $links[] = '<a href="' . esc_url(admin_url('admin.php?page=inklura-shopify')) . '">Shopify</a>';
     return $links;
 });
 add_action('admin_notices', function () {

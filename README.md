@@ -1,12 +1,12 @@
-# Inklura Sync 0.8.7
+# Inklura Sync 0.8.8
 
-Shopify now has an independent connection in **WooCommerce → Shopify Sync**, alongside the existing WooCommerce/PrestaShop pairing. See [Shopify setup and scope](docs/SHOPIFY.md) before enabling a store.
+Shopify has an independent connection in **WooCommerce → Shopify Sync**, also linked from the main Sync navigation. See [Shopify setup and scope](docs/SHOPIFY.md) before enabling a store. This development candidate is installed on the demo; the licensed stable feed and Marketplace submission are separate releases.
 
 # Inklura Sync pour WooCommerce
 
 Synchronisation directe **WooCommerce ↔ PrestaShop** : catalogue, stocks, commandes et contacts clients, avec webhooks signés et file d’attente persistante.
 
-**Version : 0.6.2.** Ce dépôt contient le plugin WooCommerce ; installez également le [plugin partenaire](https://github.com/webdesign29/prestashop-woocommerce-bridge).
+**Version WooCommerce : 0.8.8.** Ce dépôt contient le plugin WooCommerce ; la connexion PrestaShop utilise le [module partenaire](https://github.com/webdesign29/prestashop-woocommerce-bridge). Le connecteur Shopify fonctionne dans WooCommerce et ne remplace pas ce module.
 
 [Télécharger les archives](https://plugins.inklura.fr/compte) (licence requise) · [Guide d’installation](https://plugins.inklura.fr/docs/licence) · [Exploitation et planificateur](OPERATIONS.md) · [Tests et cas particuliers](ACCEPTANCE.md)
 
@@ -15,6 +15,12 @@ Synchronisation directe **WooCommerce ↔ PrestaShop** : catalogue, stocks, comm
 Les pages **Vue d’ensemble**, **Comparer & synchroniser**, **Activité**, **Rapports**, **Réglages** et **Licence & mises à jour** utilisent les composants natifs de la plateforme. L’en-tête distingue la boutique consultée et sa partenaire.
 
 La comparaison affiche les originaux et leurs copies, les écarts de produits, commandes et contacts, puis permet une synchronisation individuelle, par famille ou complète dans le sens choisi. Les protections natives des formulaires, les contrôles de conflits et les modes automatiques sont conservés.
+
+### Connexion Shopify
+
+Le lien **Shopify** ouvre une configuration et une file indépendantes. Les produits simples et variables, leurs prix et stocks à un emplacement, les coordonnées clients et l’adresse par défaut peuvent être synchronisés dans les deux sens. Les créations WooCommerce → Shopify sont explicites ou activées séparément ; les produits exportés commencent en brouillon. Les étiquettes, images et collections ont leurs propres options. Les commandes Shopify restent des copies de consultation WooCommerce, sans nouveau paiement, remboursement ou mouvement de stock et sans inscription comme vente WooCommerce dans le registre financier KerAwen.
+
+Les codes promotionnels ordinaires sans quota et la page de consultation des avantages KerAwen demandent des permissions Shopify supplémentaires et une activation séparée. Leur activation et validation réelles restent en attente sur la démo. Les cartes cadeaux, avoirs et points KerAwen ne sont pas utilisables au checkout Shopify. Les commandes et paiements Shopify réels restent à tester ; la boutique d’essai demande un abonnement avant d’accepter des commandes. [Configuration, permissions et limites](docs/SHOPIFY.md).
 
 ## Ce qui est synchronisé
 
@@ -41,9 +47,9 @@ Les contacts se modifient sur leur boutique d’origine. Les mots de passe, rôl
 
 ## Installation et mise en service
 
-Installez `woocommerce-prestashop-bridge-0.5.1.zip` depuis **Extensions → Ajouter une extension → Téléverser**. Ouvrez **WooCommerce → Inklura Sync** (`admin.php?page=wd29-bridge`).
+Installez l’archive WooCommerce de la version choisie depuis **Extensions → Ajouter une extension → Téléverser**. Ouvrez **WooCommerce → Inklura Sync** (`admin.php?page=wd29-bridge`). Pour Shopify, ouvrez ensuite **Shopify** ; son webhook et son secret sont indépendants de l’appairage PrestaShop.
 
-1. Installez les deux plugins de la même version.
+1. Pour une version stable appairée, installez les deux archives du même lot publié. La candidate Shopify WooCommerce 0.8.8 a été testée avec le module PrestaShop direct 0.7.11 ; cela ne constitue pas une paire Marketplace 0.8.8 publiée.
 2. Configurez une même clé aléatoire d’au moins 32 caractères dans les réglages privés des deux boutiques. Ne la placez jamais dans un dépôt, une capture ou une URL.
 3. Copiez le webhook affiché par chaque plugin dans le réglage de l’autre. Utilisez HTTPS, puis passez les deux boutiques en **audit** et lancez **Tester la connexion**.
 4. Vérifiez la fiscalité et la priorité du catalogue. La saisie des prix WooCommerce peut rester en **TTC**, avec une TVA correctement configurée. Une fiscalité manquante demande une base HT/TTC et un taux explicites ; le connecteur ne les devine pas.
@@ -61,7 +67,7 @@ Les rapports de catalogue, commandes et contacts concernent les fiches suivies p
 
 ## Rattraper une commande manuellement
 
-Mettez les deux plugins à jour en **0.5.0**, puis ouvrez **Commandes à synchroniser**. Choisissez **Comparer WordPress → PrestaShop** ou **Comparer PrestaShop → WordPress**. Le tableau distingue les commandes absentes, identiques, modifiées et en conflit, par lots de 20 ; utilisez **Suivant** pour parcourir les autres commandes.
+Ouvrez **Commandes à synchroniser**. Choisissez **Comparer WordPress → PrestaShop** ou **Comparer PrestaShop → WordPress**. Le tableau distingue les commandes absentes, identiques, modifiées et en conflit, par lots de 20 ; utilisez **Suivant** pour parcourir les autres commandes. Ces actions concernent la paire WooCommerce/PrestaShop ; les copies de consultation Shopify n’y deviennent pas des ventes WooCommerce.
 
 **Importer cette commande** ou **Envoyer cette commande** applique uniquement la commande choisie et ses coordonnées. Cela fonctionne aussi en mode arrêté ou audit, sans réactiver le suivi automatique ni importer tout le catalogue. Les brouillons de checkout sont exclus. La destination doit avoir une licence autorisant les écritures. Les changements intervenus après la comparaison et les modifications locales du miroir sont protégés : actualisez ou examinez le conflit avant de réessayer.
 
@@ -170,7 +176,7 @@ Pour les clients, le statut compare le répertoire privé Sync ; la création/mi
 
 **Ouvrir l’administration distante** ouvre la fiche correspondante après connexion sur le partenaire et vérification de vos droits. Il ne transfère ni session, ni mot de passe, ni jeton d’administration. Dans PrestaShop, ouvrez une fois l’administration après la mise à jour pour enregistrer son chemin natif.
 
-## Distribution channels (0.7.2, unreleased)
+## Distribution channels
 
 `includes/Distribution.php` fixes the channel at build time. The source and default archive remain `direct`; the Marketplace packager substitutes `woo-marketplace` in an independent copy. Stored configuration, a request parameter, a license key, or a transient never selects the distribution.
 
@@ -189,7 +195,7 @@ python3 scripts/package.py --channel woo-marketplace
 Then build the WooCommerce archive in its repository with the actual matching companion:
 
 ```sh
-python3 scripts/package.py --channel woo-marketplace --companion ../prestashop-woocommerce-bridge/dist/woo-marketplace/wd29woobridge-0.7.2.zip
+python3 scripts/package.py --channel woo-marketplace --companion /path/to/same-version-marketplace-companion.zip
 ```
 
 The Woo archive is `dist/woo-marketplace/inklura-sync.zip`, rooted at `inklura-sync/`, with `inklura-sync.php` as its main file. The PrestaShop archive retains its required `wd29woobridge/` folder. Packaging rejects a direct-sale companion or a version mismatch. Both packagers are deterministic and leave source files unchanged. `python3 scripts/package.py` still creates the direct-sale archive.
@@ -200,4 +206,4 @@ The Woo build passed the native integration suite on WordPress 7.1.3 / WooCommer
 
 ### KerAwen integration status
 
-Registered customer/order links and source account activation are synchronized. The optional Woo account view reads KerAwen points and account-bound vouchers directly. Coupon/cart-rule transfers, Woo checkout redemption, gift-card issuance, and loyalty earning/conversion for Woo orders are not yet implemented. See [KerAwen integration status](docs/KERAWEN-COMMERCE.md).
+Registered customer/order links and source account activation are synchronized. The optional Woo account view reads KerAwen points and account-bound vouchers directly. Commerce Pro supplies the separate opt-in shared-benefits and native checkout workflows; Sync transports their signed authority requests and source-order proofs. KerAwen remains the balance authority. These Woo/PrestaShop workflows do not enable Shopify checkout redemption. See [KerAwen integration status](docs/KERAWEN-COMMERCE.md).

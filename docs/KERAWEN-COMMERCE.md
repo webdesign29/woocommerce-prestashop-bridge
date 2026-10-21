@@ -14,7 +14,13 @@ Demo inspection: PrestaShop 8.2.4, KerAwen 2.11.9 and its `loyalty` module 2.2.2
 - With `kerawen_accounts` enabled in the Woo bridge configuration, the signed-in customer's account dashboard reads their KerAwen points and available account rules directly. No independently spendable Woo wallet or coupon is created. An unavailable source is displayed as unavailable, never as a cached spendable balance or a zero balance.
 - Native mirror payment/refund/financial edits become visible queue conflicts instead of repeated retries or automatic overwrites. An exception requiring native review never creates or changes a payment or invoice.
 
-## Not implemented / not accepted for release as financial synchronization
+## Commerce Pro companion and Shopify boundary
+
+The table below records the original Sync-only inspection. The later **Commerce Pro 0.7.4 development candidate** implements opt-in shared promotion, gift-card/store-credit payment, gift issuance and loyalty earning/conversion/refund workflows for the Woo/PrestaShop pair, using KerAwen as authority and Sync 0.7.11+ as signed transport. It also offers a transfer to native PrestaShop/KerAwen checkout and staff access through a native staff session. See the companion's `docs/kerawen-shared-benefits.md` and `docs/native-kerawen-checkout.md`; real online adapters require configured provider credentials. This is demo acceptance, not a vendor certification or stable financial release.
+
+**Shopify is a separate boundary:** ordinary unlimited promotion definitions and a signed read-only benefits page are optional implementations awaiting app permissions/live acceptance. Shopify gift-card/store-credit/loyalty checkout spending, Woo-order export and native fulfillment actions are not implemented. Shopify order copies never enroll as Woo-source financial orders. See [Shopify setup and scope](SHOPIFY.md).
+
+## Historical Sync-only financial scope
 
 | Operation | Status |
 | --- | --- |

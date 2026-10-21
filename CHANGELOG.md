@@ -1,3 +1,9 @@
+# 0.8.8 — 2026-10-21
+
+- Link the independent Shopify connection from the main Sync navigation and plugin actions, with a return link and public setup guide.
+- Align installation, service disclosure and KerAwen/Shopify scope documentation with the current connector. Keep the public stable pair distinct from the demo candidate.
+- Translate the Marketplace package description regardless of changes to the direct-edition header.
+
 # 0.8.7 — 2026-10-20
 
 - Add optional source fulfillment/tracking, refund and transaction history to native Shopify consultation orders, without creating a second payment, refund or stock movement. Preserve source record IDs and stop on disappearing or locally modified history.

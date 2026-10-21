@@ -90,6 +90,9 @@ final class AdminDesign
             $out.='<a class="'.($platform==='ps'?'nav-link'.($active?' active':''):'nav-tab'.($active?' nav-tab-active':'')).'" href="'.self::e(self::viewUrl($page)).'"'.($active?' aria-current="page"':'').'>'.self::e($label).'</a>';
             if($platform==='ps')$out.='</li>';
         }
+        if ($platform==='woo' && class_exists('WD29\\Bridge\\Shopify\\Admin')) {
+            $out.='<a class="nav-tab" href="'.self::e(admin_url('admin.php?page=inklura-shopify')).'">Shopify</a>';
+        }
         $out.=($platform==='ps'?'</ul>':'').'</nav>';
         if($view==='overview'){$out.='<div class="wd-stats">';
         foreach([['État du suivi',$d['ok']?'À jour':'À vérifier',$d['ok']?'Aucune anomalie détectée':count($d['issues']).' point(s) à examiner'],['En attente',$pending,'Événements à traiter'],['À résoudre',$blocked,'Échecs et conflits'],['Partenaire configuré',$remoteName,'Les rapports ci-dessous concernent '.$localName]] as $stat){$out.='<article class="wd-card wd-stat '.$panelClass.'"><span>'.$stat[0].'</span><strong>'.self::e($stat[1]).'</strong><small>'.self::e($stat[2]).'</small></article>';}

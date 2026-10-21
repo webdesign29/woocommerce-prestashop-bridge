@@ -1,4 +1,6 @@
-# Shopify connection (0.8.7)
+# Shopify connection (0.8.8)
+
+This is the demo/development candidate, separate from the public stable Woo/PrestaShop release pair and the Marketplace submission. The core catalogue, customer/address and inventory exchanges have been exercised on the demo. Optional promotion sync and the account proxy are implemented but await additional app authorization and live acceptance there. Real Shopify orders/payments remain untested because the trial requires a subscription before accepting orders.
 
 The WooCommerce edition can connect one Shopify store independently of its existing PrestaShop partner. It uses Shopify Admin GraphQL API **2026-10**. Shopify queues, source identities, native mappings and cursors use separate `inklura_shopify_*` tables/options. Do not replace the PrestaShop partner webhook with a Shopify URL.
 

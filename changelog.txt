@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-10-21 - version 0.8.8
+* Shopify navigation and setup guidance; current capability and service disclosures; Marketplace description translation.
+
 2026-10-20 - version 0.8.7
 * Source order history, physical/virtual shipping flags and special-product guards.
 
