@@ -1,4 +1,4 @@
-# Inklura Sync 0.8.9
+# Inklura Sync 0.8.10
 
 Shopify has an independent connection in **WooCommerce → Shopify Sync**, also linked from the main Sync navigation. See [Shopify setup and scope](docs/SHOPIFY.md) before enabling a store. This development candidate is installed on the demo; the licensed stable feed and Marketplace submission are separate releases.
 
@@ -6,7 +6,7 @@ Shopify has an independent connection in **WooCommerce → Shopify Sync**, also 
 
 Synchronisation directe **WooCommerce ↔ PrestaShop** : catalogue, stocks, commandes et contacts clients, avec webhooks signés et file d’attente persistante.
 
-**Version WooCommerce : 0.8.9.** Ce dépôt contient le plugin WooCommerce ; la connexion PrestaShop utilise le [module partenaire](https://github.com/webdesign29/prestashop-woocommerce-bridge). Le connecteur Shopify fonctionne dans WooCommerce et ne remplace pas ce module.
+**Version WooCommerce : 0.8.10.** Ce dépôt contient le plugin WooCommerce ; la connexion PrestaShop utilise le [module partenaire](https://github.com/webdesign29/prestashop-woocommerce-bridge). Le connecteur Shopify fonctionne dans WooCommerce et ne remplace pas ce module.
 
 [Télécharger les archives](https://plugins.inklura.fr/compte) (licence requise) · [Guide d’installation](https://plugins.inklura.fr/docs/licence) · [Exploitation et planificateur](OPERATIONS.md) · [Tests et cas particuliers](ACCEPTANCE.md)
 
@@ -49,7 +49,7 @@ Les contacts se modifient sur leur boutique d’origine. Les mots de passe, rôl
 
 Installez l’archive WooCommerce de la version choisie depuis **Extensions → Ajouter une extension → Téléverser**. Ouvrez **WooCommerce → Inklura Sync** (`admin.php?page=wd29-bridge`). Pour Shopify, ouvrez ensuite **Shopify** ; son webhook et son secret sont indépendants de l’appairage PrestaShop.
 
-1. Pour une version stable appairée, installez les deux archives du même lot publié. La candidate Shopify WooCommerce 0.8.9 a été testée avec le module PrestaShop direct 0.7.11 ; cela ne constitue pas une paire Marketplace 0.8.9 publiée.
+1. Pour une version stable appairée, installez les deux archives du même lot publié. La candidate Shopify WooCommerce 0.8.10 a été testée avec le module PrestaShop direct 0.7.11 ; cela ne constitue pas une paire Marketplace 0.8.10 publiée.
 2. Configurez une même clé aléatoire d’au moins 32 caractères dans les réglages privés des deux boutiques. Ne la placez jamais dans un dépôt, une capture ou une URL.
 3. Copiez le webhook affiché par chaque plugin dans le réglage de l’autre. Utilisez HTTPS, puis passez les deux boutiques en **audit** et lancez **Tester la connexion**.
 4. Vérifiez la fiscalité et la priorité du catalogue. La saisie des prix WooCommerce peut rester en **TTC**, avec une TVA correctement configurée. Une fiscalité manquante demande une base HT/TTC et un taux explicites ; le connecteur ne les devine pas.

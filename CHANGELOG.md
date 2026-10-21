@@ -1,3 +1,7 @@
+# 0.8.10 — 2026-10-21
+
+- Defer source notifications for app-owned, unfinished product/customer exports until the explicit export binds the original native record. This covers webhook arrival during image processing and lost creation responses without duplicate native imports or SKU/email collisions.
+
 # 0.8.9 — 2026-10-21
 
 - Optionally copy up to 20 public native JPEG/PNG/WebP product images on initial Woo-to-Shopify creation, with source snapshots and deterministic names. Keep existing mapped Shopify galleries unchanged.

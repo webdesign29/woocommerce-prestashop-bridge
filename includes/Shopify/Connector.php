@@ -148,6 +148,7 @@ final class Connector
         usort($data['variants'],static function($a,$b){return strcmp($a['id'],$b['id']);});
         $map=$this->repo->map('product',$remote);
         if (($this->config['mode'] ?? '')!=='live') { return; }
+        if(!$map)$this->awaitOwnCreation('product',$row);
         $taxesReady=[];
         if ($map) { foreach ($row['variants']['nodes'] as $variant) { if ($this->repo->map('variant',$variant['id'])) { $this->taxes($variant); $taxesReady[$variant['id']]=true; } } }
         if (!$map) {
@@ -246,6 +247,11 @@ final class Connector
             'key'=>$intent['key'],'input'=>['name'=>'available','reason'=>'correction','referenceDocumentUri'=>'inklura-sync://inventory/'.$intent['key'],
                 'quantities'=>[['inventoryItemId'=>$intent['item'],'locationId'=>$intent['location'],'quantity'=>$intent['target'],'changeFromQuantity'=>$intent['before']]]]]);
     }
+    private function awaitOwnCreation(string $kind,array $row):void
+    {
+        $uuid=(string)($this->config['source_uuid']??'');$identity=(string)($row['sourceIdentity']['value']??'');
+        if(preg_match('/^[a-f0-9]{32}$/D',$uuid)&&preg_match('/^'.preg_quote($uuid.':'.$kind.':','/').'[1-9][0-9]{0,14}$/D',$identity))throw new Failure('own_export_creation_waiting',60);
+    }
     private function customer(string $remote): void
     {
         $value=$this->api->query('query InkluraCustomer($id:ID!) { customer(id:$id) { '.Model::CUSTOMER_FIELDS.' } }',['id'=>Client::gid('Customer',$remote)]);
@@ -253,6 +259,7 @@ final class Connector
         if (!$row) { throw new Failure('source_customer_missing'); }
         $data=Model::customer($row); $map=$this->repo->map('customer',$remote);
         if (($this->config['mode'] ?? '')!=='live') { return; }
+        if(!$map)$this->awaitOwnCreation('customer',$row);
         $direction=$map?Model::direction(Model::hash($this->native->customer((int)$map['local_id'])),Model::hash($data),$map):'pull';
         if ($map && $direction==='same' && !get_user_meta((int)$map['local_id'],'_inklura_shopify_address_hash',true)) {
             // Both complete profiles still match their saved baselines: safe upgrade without accepting edits.

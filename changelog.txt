@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-10-21 - version 0.8.10
+* Preserve original native identities when webhooks arrive before export creation recovery completes.
+
 2026-10-21 - version 0.8.9
 * Optional initial product photo export with source snapshots, processing checks and native attachment reuse.
 

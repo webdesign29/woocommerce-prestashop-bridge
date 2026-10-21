@@ -7,7 +7,7 @@ final class ShopifyFixture
     public $products=[],$customers=[],$orders=[],$requests=[],$inventoryKeys=[],$loseInventoryReply=false;
     public $shop='one.myshopify.com',$location='gid://shopify/Location/1';
     public $addressCreates=0,$loseAddressReply=false;
-    public $customProducts=[],$customCustomers=[],$definitions=[],$loseCreateProductReply=false;
+    public $customProducts=[],$customCustomers=[],$definitions=[],$loseCreateProductReply=false,$loseCreateCustomerReply=false;
     public function product(string $id,string $variant,string $item,string $sku,int $quantity=10):array
     {
         return ['id'=>$id,'title'=>'Shopify fixture '.$sku,'descriptionHtml'=>'<p>Native fixture</p>','status'=>'ACTIVE','tags'=>[],'images'=>['nodes'=>[],'pageInfo'=>['hasNextPage'=>false]],'collections'=>['nodes'=>[],'pageInfo'=>['hasNextPage'=>false]],'options'=>[['name'=>'Title','values'=>['Default Title']]],
@@ -44,7 +44,7 @@ final class ShopifyFixture
                 $variant['selectedOptions']=array_map(static function($o){return ['name'=>$o['optionName'],'value'=>$o['name']];},$inputVariant['optionValues']);$variant['inventoryItem']['tracked']=$inputVariant['inventoryItem']['tracked'];$variant['inventoryItem']['requiresShipping']=$inputVariant['inventoryItem']['requiresShipping'];
                 $row['variants']['nodes'][]=$variant;
             }
-            $row['variants']['nodes']=array_reverse($row['variants']['nodes']);
+            $row['sourceIdentity']=['value'=>$key];$row['variants']['nodes']=array_reverse($row['variants']['nodes']);
             $row['media']=['nodes'=>[],'pageInfo'=>['hasNextPage'=>false]];
             foreach($p['files']??[]as$n=>$file){$image=['id'=>'gid://shopify/ProductImage/'.$seed.$n,'url'=>'https://cdn.shopify.com/s/files/1/fixture/'.$file['filename'],'altText'=>$file['alt']];$row['images']['nodes'][]=$image;$row['media']['nodes'][]=['__typename'=>'MediaImage','id'=>'gid://shopify/MediaImage/'.$seed.$n,'fileStatus'=>'READY','image'=>$image];}
             $this->products[$id]=$row;$this->customProducts[$key]=$id;$data=['productSet'=>['product'=>$row,'userErrors'=>[]]];
@@ -52,7 +52,7 @@ final class ShopifyFixture
         } elseif (strpos($query,'InkluraCreatedImages')!==false) { $data=['product'=>$this->products[$v['id']]??null];
         } elseif (strpos($query,'InkluraCustomerLookup')!==false) { $key=$v['identifier']['customId']['value'];$data=['customerByIdentifier'=>isset($this->customCustomers[$key])?$this->customers[$this->customCustomers[$key]]:null]; }
         elseif (strpos($query,'InkluraCustomerCreate')!==false) {
-            $p=$v['input'];$key=$v['identifier']['customId']['value'];$id='gid://shopify/Customer/'.time().random_int(100000,999999);$row=['id'=>$id,'firstName'=>$p['firstName'],'lastName'=>$p['lastName'],'defaultEmailAddress'=>['emailAddress'=>$p['email']],'defaultPhoneNumber'=>['phoneNumber'=>$p['phone']],'defaultAddress'=>null];$this->customers[$id]=$row;$this->customCustomers[$key]=$id;$data=['customerSet'=>['customer'=>$row,'userErrors'=>[]]];
+            $p=$v['input'];$key=$v['identifier']['customId']['value'];$id='gid://shopify/Customer/'.time().random_int(100000,999999);$row=['id'=>$id,'firstName'=>$p['firstName'],'lastName'=>$p['lastName'],'defaultEmailAddress'=>['emailAddress'=>$p['email']],'defaultPhoneNumber'=>['phoneNumber'=>$p['phone']],'defaultAddress'=>null];$row['sourceIdentity']=['value'=>$key];$this->customers[$id]=$row;$this->customCustomers[$key]=$id;$data=['customerSet'=>['customer'=>$row,'userErrors'=>[]]];if($this->loseCreateCustomerReply){$this->loseCreateCustomerReply=false;return ['status'=>0,'body'=>''];}
         } elseif (strpos($query,'InkluraConnection')!==false) { $data=['shop'=>['myshopifyDomain'=>$this->shop,'currencyCode'=>'EUR','taxesIncluded'=>false],'currentAppInstallation'=>['accessScopes'=>array_map(static function($s){return ['handle'=>$s];},['write_products','write_inventory','read_locations','write_customers','read_orders','write_discounts'])],'locations'=>['nodes'=>[['id'=>$this->location,'name'=>'Fixture','isActive'=>true]],'pageInfo'=>['hasNextPage'=>false]]]; }
         elseif (strpos($query,'InkluraPage')!==false) {
             $key=strpos($query,'products(')!==false?'products':(strpos($query,'customers(')!==false?'customers':'orders');$rows=$this->$key;
