@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-10-21 - version 0.8.9
+* Optional initial product photo export with source snapshots, processing checks and native attachment reuse.
+
 2026-10-21 - version 0.8.8
 * Shopify navigation and setup guidance; current capability and service disclosures; Marketplace description translation.
 

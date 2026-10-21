@@ -24,6 +24,10 @@ trait Exports
         if ($kind==='product' && ($this->config['catalog_direction'] ?? '')!=='both') { throw new Failure('product_export_not_enabled'); }
         if ($known=$this->repo->local($kind,$id)) { $this->repo->enqueue($kind,$known['remote_id']); return; }
         $data=$kind==='product'?$this->native->exportProduct($id):$this->native->customer($id);
+        if($kind==='product'&&!empty($this->config['export_media'])){
+            $data['native_images']=$this->native->exportImages($id,(string)($this->config['source_uuid']??''));
+            $data['files']=array_column($data['native_images'],'file');
+        }
         if (($this->config['mode'] ?? '')!=='live') { return; }
         $intent=!empty($job['intent'])?json_decode($job['intent'],true,64,JSON_THROW_ON_ERROR):[];
         $hash=Model::hash($data);
@@ -45,7 +49,7 @@ trait Exports
             $result=$this->api->query('query InkluraProductLookup($identifier:ProductIdentifierInput!,$location:ID!) { productByIdentifier(identifier:$identifier) { '.Model::PRODUCT_FIELDS.' } }',['identifier'=>$identifier,'location'=>$this->config['location']]);
             $row=$result['productByIdentifier'] ?? null;
             if (!$row) {
-                $input=$data; unset($input['native_variants']);
+                $input=$data; unset($input['native_variants'],$input['native_images']);
                 foreach ($input['variants'] as $index=>&$variant) {
                     $variant['inventoryQuantities']=$data['native_variants'][$index]['quantity']===null?[]:[['locationId'=>$this->config['location'],'name'=>'available','quantity'=>0]];
                 } unset($variant);
@@ -66,6 +70,7 @@ trait Exports
                 $matches[]=['remote'=>Client::gid('ProductVariant',$variant['id']),'item'=>Client::gid('InventoryItem',$source['inventoryItem']['id']),'native'=>$data['native_variants'][$found]];
             }
             $remote=Client::gid('Product',$row['id']);
+            if(!empty($data['native_images']))$this->createdProductImages($remote,$data['native_images']);
             $this->repo->sql('START TRANSACTION');
             try {
                 $this->repo->bind('product',$remote,$id);
@@ -79,6 +84,29 @@ trait Exports
                 $this->repo->hashes('product',$remote,$this->native->product($id,$this->repo),$projection);$this->repo->sql('COMMIT');
             } catch (\Throwable $error) { $this->repo->sql('ROLLBACK'); throw $error; }
             $this->repo->enqueue('product',$remote);
+        }
+    }
+    private function createdProductImages(string $remote,array $images):void
+    {
+        $r=$this->api->query('query InkluraCreatedImages($id:ID!){product(id:$id){media(first:20){nodes{__typename ... on MediaImage{id fileStatus image{id url}}}pageInfo{hasNextPage}}}}',['id'=>$remote]);
+        $media=$r['product']['media']??null;
+        if(!$media||!empty($media['pageInfo']['hasNextPage'])||count($media['nodes'])!==count($images))throw new Failure('created_media_needs_review');
+        $byName=[];
+        foreach($media['nodes']as$item){
+            if(($item['__typename']??'')!=='MediaImage'||($item['fileStatus']??'')==='FAILED')throw new Failure('created_media_needs_review');
+            if(($item['fileStatus']??'')!=='READY'||empty($item['image']['url']))throw new Failure('created_media_processing',60);
+            $url=Model::imageUrl($item['image']['url']);$name=rawurldecode(basename(parse_url($url,PHP_URL_PATH)));
+            if(isset($byName[$name]))throw new Failure('created_media_identity_needs_review');$byName[$name]=$item['image'];
+        }
+        $references=[];
+        foreach($images as$image){
+            $source=$byName[$image['file']['filename']]??null;if(!$source)throw new Failure('created_media_identity_needs_review');
+            $references[]=['id'=>$image['attachment'],'key'=>hash('sha256',$source['id'].':'.$source['url'])];
+        }
+        // Reuse native attachments when the subsequent image import sees these Shopify copies.
+        foreach($references as$ref){
+            if(!in_array($ref['key'],get_post_meta($ref['id'],'_inklura_shopify_image',false),true))add_post_meta($ref['id'],'_inklura_shopify_image',$ref['key'],false);
+            if(!in_array($ref['key'],get_post_meta($ref['id'],'_inklura_shopify_image',false),true))throw new Failure('native_media_reference_not_saved');
         }
     }
 }

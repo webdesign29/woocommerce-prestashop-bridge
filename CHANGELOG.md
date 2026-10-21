@@ -1,3 +1,8 @@
+# 0.8.9 — 2026-10-21
+
+- Optionally copy up to 20 public native JPEG/PNG/WebP product images on initial Woo-to-Shopify creation, with source snapshots and deterministic names. Keep existing mapped Shopify galleries unchanged.
+- Recover lost product creation responses by unique source identity, wait for file processing, and require review on failed/ambiguous media or changed source snapshots. Reuse original native attachments on the following Shopify image import.
+
 # 0.8.8 — 2026-10-21
 
 - Link the independent Shopify connection from the main Sync navigation and plugin actions, with a return link and public setup guide.

@@ -226,6 +226,32 @@ final class Woo
         // Flat collections add categories without erasing local or historical assignments.
         if($ids && is_wp_error(wp_set_object_terms($id,$ids,'product_cat',true)))throw new Failure('collection_assignment_failed');
     }
+    /** Initial creation only: public native uploads, stable names and exact attachment snapshots. */
+    public function exportImages(int $id,string $uuid):array
+    {
+        if(!preg_match('/^[a-f0-9]{32}$/D',$uuid))throw new Failure('source_identity_not_configured');
+        $p=wc_get_product($id);if(!$p)throw new Failure('native_product_missing');
+        $ids=array_values(array_unique(array_filter(array_merge([(int)$p->get_image_id()],array_map('intval',$p->get_gallery_image_ids())))));
+        if(count($ids)>20)throw new Failure('product_exceeds_20_images');
+        if(!$ids)return [];
+        $uploads=wp_upload_dir();$base=rtrim((string)$uploads['baseurl'],'/').'/';$directory=realpath($uploads['basedir']);
+        $origin=parse_url(home_url());$u=parse_url($base);
+        if(($u['scheme']??'')!=='https'||($u['host']??'')!==($origin['host']??'')||isset($u['user'])||isset($u['pass'])||isset($u['query'])||isset($u['fragment'])||isset($u['port']))throw new Failure('native_media_public_url_required');
+        $out=[];
+        foreach($ids as $attachment){
+            $record=get_post($attachment);
+            if(!$record||$record->post_type!=='attachment'||$record->post_status!=='inherit')throw new Failure('native_media_identity_needs_review');
+            $url=(string)wp_get_attachment_url($attachment);$parts=parse_url($url);$file=realpath((string)get_attached_file($attachment));
+            if(strpos($url,$base)!==0||isset($parts['query'])||isset($parts['fragment'])||!$directory||!$file||strpos($file,$directory.DIRECTORY_SEPARATOR)!==0||!is_readable($file))throw new Failure('native_media_public_url_required');
+            \WD29\Bridge\Protocol::publicEndpoint($url);
+            $size=filesize($file);$image=getimagesize($file);$extension=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'][$image['mime']??'']??null;
+            if(!$extension||$size<1||$size>10*1024*1024||$image[0]*$image[1]>40000000)throw new Failure('native_media_format_needs_review');
+            $digest=hash_file('sha256',$file);if(!$digest)throw new Failure('native_media_unreadable');
+            $out[]=['attachment'=>$attachment,'sha256'=>$digest,'file'=>['originalSource'=>$url,'contentType'=>'IMAGE','alt'=>sanitize_text_field(get_post_meta($attachment,'_wp_attachment_image_alt',true)),
+                'filename'=>'inklura-'.$uuid.'-'.$id.'-'.$attachment.'-'.substr($digest,0,16).'.'.$extension,'duplicateResolutionMode'=>'RAISE_ERROR']];
+        }
+        return $out;
+    }
     public function importImages(int $id,array $rows):void
     {
         if(!$rows)return;

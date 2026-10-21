@@ -4,7 +4,7 @@ Requires at least: 6.5
 Tested up to: 7.1.3
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 0.8.8
+Stable tag: 0.8.9
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,11 +43,14 @@ If switching from the direct-sale edition, deactivate that plugin before activat
 
 The Marketplace edition makes no Inklura license, entitlement or billing requests. The WooCommerce/PrestaShop pair sends selected commerce records to the explicitly configured partner using signed HTTPS messages. Native WooCommerce account/update services are handled by WooCommerce and its Update Manager.
 
-When the optional Shopify connection is enabled, selected product, inventory, customer, order and promotion data is exchanged with the configured STORE.myshopify.com Admin GraphQL API (version 2026-10). Client-credentials mode obtains access tokens from that store's /admin/oauth/access_token endpoint; Shopify sends signed webhooks to this site's receiver. Optional image imports download approved Shopify CDN images. Optional account consultation verifies Shopify's signed app-proxy requests and reads the linked customer's KerAwen benefits through Commerce Pro and the configured PrestaShop partner. It does not create a Shopify wallet or enable checkout spending. See https://plugins.inklura.fr/docs/shopify and docs/SHOPIFY.md for scopes and setup. Disabling the connection preserves mappings and queued history.
+When the optional Shopify connection is enabled, selected product, inventory, customer, order and promotion data is exchanged with the configured STORE.myshopify.com Admin GraphQL API (version 2026-10). Client-credentials mode obtains access tokens from that store's /admin/oauth/access_token endpoint; Shopify sends signed webhooks to this site's receiver. Optional image imports download approved Shopify CDN images. Optional initial product photo export sends public URLs for this site’s native uploads to Shopify for retrieval; it preserves already-mapped galleries. Optional account consultation verifies Shopify's signed app-proxy requests and reads the linked customer's KerAwen benefits through Commerce Pro and the configured PrestaShop partner. It does not create a Shopify wallet or enable checkout spending. See https://plugins.inklura.fr/docs/shopify and docs/SHOPIFY.md for scopes and setup. Disabling the connection preserves mappings and queued history.
 
 The direct-sale edition sends its license key, platform, local store URL, configured partner URL and plugin version to https://plugins.inklura.fr for activation, daily verification and licensed updates. No synchronized catalog, order or customer records are sent to that license service.
 
 == Changelog ==
+
+= 0.8.9 =
+* Copy public native product photos on initial Shopify creation, preserving existing galleries and recovering lost responses.
 
 = 0.8.8 =
 * Open Shopify settings from the main Sync navigation and plugin actions.

@@ -1,4 +1,4 @@
-# Shopify connection (0.8.8)
+# Shopify connection (0.8.9)
 
 This is the demo/development candidate, separate from the public stable Woo/PrestaShop release pair and the Marketplace submission. The core catalogue, customer/address and inventory exchanges have been exercised on the demo. Optional promotion sync and the account proxy are implemented but await additional app authorization and live acceptance there. Real Shopify orders/payments remain untested because the trial requires a subscription before accepting orders.
 
@@ -74,3 +74,9 @@ This page provides account consultation. It does not make KerAwen gift cards, cr
 New imported/exported variants preserve Shopify `inventoryItem.requiresShipping` as the Woo virtual flag. Non-downloadable services can therefore be created correctly as drafts. Enable `shipping_flags` to reconcile mapped flag edits in the catalogue direction. Its independent baseline avoids changing old catalogue hashes; an old mismatched field with no baseline requires review. Downloadable file delivery is not exported. Shopify gift-card products, subscription-only products and component bundles are held rather than converted into ordinary merchandise. If Commerce Pro gift-card features are active, new Woo exports also check the KerAwen native product flags; unavailable authority defers creation, and gift products require a proper authority-backed workflow.
 
 Enable `order_details` with order import to retain source fulfillment/tracking, refund summaries and transaction status in the Woo admin. This is a separate projection, preserving existing order financial hashes. It supports up to ten fulfillments (ten tracking entries each), ten refunds and fifty transactions, and requires review instead of truncating larger histories. Source IDs cannot disappear and native consultation history edits require review. Native payments, WC refunds and stock are unchanged by this projection. The current demo trial still prevents live order creation without a paid subscription; native order/history behavior is tested in the isolated Woo/MySQL fixtures.
+
+## Photos on new Woo exports
+
+Enable `export_media` separately to include the native featured image and product gallery when creating a new Shopify product (up to 20 public JPEG/PNG/WebP uploads, 10 MiB and 40 megapixels per image). Only HTTPS files under this Woo site’s own uploads URL and directory are accepted; private, signed, external-CDN and non-image attachments require review. Variant-specific media and subsequent gallery edits are outside this option. Existing mapped Shopify galleries are retained.
+
+The initial export snapshot includes attachment IDs, file hashes, public URLs and alt text. Unique product custom IDs recover lost creation replies; deterministic file names reject collisions. The connector waits for Shopify processing before adopting the product, requires review on failed/ambiguous images or a changed native snapshot, and registers image references so the optional subsequent Shopify import reuses the original Woo attachments. Images must remain publicly fetchable by Shopify.

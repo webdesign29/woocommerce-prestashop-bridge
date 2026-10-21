@@ -45,8 +45,11 @@ final class ShopifyFixture
                 $row['variants']['nodes'][]=$variant;
             }
             $row['variants']['nodes']=array_reverse($row['variants']['nodes']);
+            $row['media']=['nodes'=>[],'pageInfo'=>['hasNextPage'=>false]];
+            foreach($p['files']??[]as$n=>$file){$image=['id'=>'gid://shopify/ProductImage/'.$seed.$n,'url'=>'https://cdn.shopify.com/s/files/1/fixture/'.$file['filename'],'altText'=>$file['alt']];$row['images']['nodes'][]=$image;$row['media']['nodes'][]=['__typename'=>'MediaImage','id'=>'gid://shopify/MediaImage/'.$seed.$n,'fileStatus'=>'READY','image'=>$image];}
             $this->products[$id]=$row;$this->customProducts[$key]=$id;$data=['productSet'=>['product'=>$row,'userErrors'=>[]]];
             if($this->loseCreateProductReply){$this->loseCreateProductReply=false;return ['status'=>0,'body'=>''];}
+        } elseif (strpos($query,'InkluraCreatedImages')!==false) { $data=['product'=>$this->products[$v['id']]??null];
         } elseif (strpos($query,'InkluraCustomerLookup')!==false) { $key=$v['identifier']['customId']['value'];$data=['customerByIdentifier'=>isset($this->customCustomers[$key])?$this->customers[$this->customCustomers[$key]]:null]; }
         elseif (strpos($query,'InkluraCustomerCreate')!==false) {
             $p=$v['input'];$key=$v['identifier']['customId']['value'];$id='gid://shopify/Customer/'.time().random_int(100000,999999);$row=['id'=>$id,'firstName'=>$p['firstName'],'lastName'=>$p['lastName'],'defaultEmailAddress'=>['emailAddress'=>$p['email']],'defaultPhoneNumber'=>['phoneNumber'=>$p['phone']],'defaultAddress'=>null];$this->customers[$id]=$row;$this->customCustomers[$key]=$id;$data=['customerSet'=>['customer'=>$row,'userErrors'=>[]]];
