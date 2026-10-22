@@ -1,3 +1,7 @@
+# Current companion release
+
+Commerce Pro0.7.5 provides the optional KerAwen customer, shared coupon, gift-card/store-credit payment, loyalty and native checkout modules for compatible installations. Sync0.8.12 carries signed transport and identity mappings. See https://plugins.inklura.fr/docs/kerawen for setup and exact supported versions. Shopify checkout does not spend KerAwen balances. The dated inspection below is retained as historical Sync-only evidence.
+
 # KerAwen demo integration — 2026-10-20
 
 Demo inspection: PrestaShop 8.2.4, KerAwen 2.11.9 and its `loyalty` module 2.2.2. The WooCommerce demo has WooCommerce and Inklura Sync; it has no installed gift-card or loyalty payment extension. Vendor source was inspected privately. It is not bundled in this connector. The temporary signed inspection route has been retired to HTTP 404.
@@ -16,7 +20,7 @@ Demo inspection: PrestaShop 8.2.4, KerAwen 2.11.9 and its `loyalty` module 2.2.2
 
 ## Commerce Pro companion and Shopify boundary
 
-The table below records the original Sync-only inspection. The later **Commerce Pro 0.7.4 development candidate** implements opt-in shared promotion, gift-card/store-credit payment, gift issuance and loyalty earning/conversion/refund workflows for the Woo/PrestaShop pair, using KerAwen as authority and Sync 0.7.11+ as signed transport. It also offers a transfer to native PrestaShop/KerAwen checkout and staff access through a native staff session. See the companion's `docs/kerawen-shared-benefits.md` and `docs/native-kerawen-checkout.md`; real online adapters require configured provider credentials. This is demo acceptance, not a vendor certification or stable financial release.
+The table below records the original Sync-only inspection. The later **Commerce Pro 0.7.5 release** implements opt-in shared promotion, gift-card/store-credit payment, gift issuance and loyalty earning/conversion/refund workflows for the Woo/PrestaShop pair, using KerAwen as authority and Sync 0.7.11+ as signed transport. It also offers a transfer to native PrestaShop/KerAwen checkout and staff access through a native staff session. See the companion's `docs/kerawen-shared-benefits.md` and `docs/native-kerawen-checkout.md`; real online adapters require configured provider credentials. The exact supported authority versions and merchant payment setup are documented; this is not a vendor certification.
 
 **Shopify is a separate boundary:** ordinary unlimited promotion definitions and a signed read-only benefits page are optional implementations awaiting app permissions/live acceptance. Shopify gift-card/store-credit/loyalty checkout spending, Woo-order export and native fulfillment actions are not implemented. Shopify order copies never enroll as Woo-source financial orders. See [Shopify setup and scope](SHOPIFY.md).
 

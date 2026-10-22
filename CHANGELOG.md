@@ -1,3 +1,10 @@
+# 0.8.12 — 2026-10-21
+
+- Coordinated direct release with PrestaShop 0.8.12. Includes Shopify catalogue, customers/default address, inventory and initial-photo exchange; optional promotions/account consultation retain their explicit permissions and configuration requirements.
+- Create and update ordinary Shopify discounts without subscription-only input flags rejected by stores that do not use subscriptions. Keep one-time-only eligibility verification.
+- Ordinary Shopify discounts omit subscription-only input fields, so stores without subscriptions accept creation and updates; source eligibility checks remain mandatory.
+- Existing connection settings, history and default-off features are preserved. Marketplace distribution remains separate.
+
 # 0.8.11 — 2026-10-21
 
 - Match ready created media to the product-image view by exact CDN URL before recording native attachment references. Shopify MediaImage.image returns an ImageSource ID, distinct from the ProductImage ID used by catalogue imports.

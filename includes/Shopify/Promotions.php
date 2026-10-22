@@ -38,8 +38,11 @@ final class Promotion
     {
         $value=$data['type']==='percent'?['percentage'=>(float)$data['amount']/100]:['discountAmount'=>['amount'=>$data['amount'],'appliesOnEachItem'=>$data['type']==='fixed_product']];
         $ends=$data['expires'];if(!$data['active'] && $data['starts']<=time() && ($ends===null||$ends>time()))$ends=time();
+        // Ordinary discounts use Shopify’s one-time-purchase defaults. Explicit
+        // subscription flags are rejected on shops without subscriptions. Reads
+        // and the post-write check still require one-time-only eligibility.
         $out=['title'=>'WooCommerce — '.$data['code'],'code'=>$data['code'],'context'=>['all'=>'ALL'],'startsAt'=>gmdate('Y-m-d\TH:i:s\Z',$data['starts']),'endsAt'=>$ends===null?null:gmdate('Y-m-d\TH:i:s\Z',$ends),'usageLimit'=>null,'appliesOncePerCustomer'=>false,'combinesWith'=>['orderDiscounts'=>false,'productDiscounts'=>false,'shippingDiscounts'=>false],
-            'customerGets'=>['items'=>['all'=>true],'value'=>$value,'appliesOnOneTimePurchase'=>true,'appliesOnSubscription'=>false]];
+            'customerGets'=>['items'=>['all'=>true],'value'=>$value]];
         if($marker!==null)$out['tags']=[$marker];return $out;
     }
 }

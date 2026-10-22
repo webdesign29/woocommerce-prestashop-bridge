@@ -1,5 +1,9 @@
 *** Inklura Sync Changelog ***
 
+2026-10-21 - version 0.8.12
+* Coordinated direct release of Shopify synchronization and Commerce Pro transport; preserve configuration and history.
+* Ordinary discount creation works on stores without subscriptions.
+
 2026-10-21 - version 0.8.11
 * Match Shopify media and product-image identities before reusing native attachments.
 
