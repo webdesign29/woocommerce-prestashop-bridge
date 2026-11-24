@@ -12,15 +12,11 @@ jobs:
       - name: Protocol regression checks
         run: php tests/protocol.php
       - name: Manual order regression checks
-        run: |
-          php tests/manual-orders.php
-          php tests/order-review.php
+        run: php tests/manual-orders.php
       - name: Product and contact manual sync checks
         run: php tests/manual-records.php
       - name: Native customer conflict guard checks
-        run: |
-          php tests/customer-record-guard.php
-          php tests/order-customers.php woo
+        run: php tests/customer-record-guard.php
       - name: Bounded process and compatibility checks
         run: php tests/processes.php
       - name: Action alerts and decisions

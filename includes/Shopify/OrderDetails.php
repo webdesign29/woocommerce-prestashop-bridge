@@ -1,5 +1,6 @@
 <?php
 namespace WD29\Bridge\Shopify;
+require_once __DIR__ . '/../I18n.php';
 
 /** Additional source history is consultation data, independent of the native financial snapshot. */
 final class OrderDetails
@@ -40,7 +41,7 @@ final class OrderDetails
     {
         $data=$order->get_meta('_inklura_shopify_details');if(!is_array($data))return;
         echo '<div class="order_data_column"><h4>Historique Shopify — consultation</h4>';
-        foreach(['fulfillments'=>'Expéditions','refunds'=>'Remboursements','transactions'=>'Paiements']as$kind=>$label){
+        foreach(['fulfillments'=>\WD29\Bridge\I18n::t('Shipments'),'refunds'=>\WD29\Bridge\I18n::t('Refunds'),'transactions'=>\WD29\Bridge\I18n::t('Payments')]as$kind=>$label){
             if(empty($data[$kind]))continue;echo '<p><strong>'.esc_html($label).'</strong></p><ul>';
             foreach($data[$kind]as$row){
                 if($kind==='fulfillments'){$parts=[$row['status'],$row['updated']];foreach($row['tracking']as$tracking){$parts[]=trim($tracking['company'].' '.$tracking['number']);}}

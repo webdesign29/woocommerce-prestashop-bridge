@@ -4,7 +4,7 @@ Requires at least: 6.5
 Tested up to: 7.1.3
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 0.8.12
+Stable tag: 0.8.13
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,9 @@ When the optional Shopify connection is enabled, selected product, inventory, cu
 The direct-sale edition sends its license key, platform, local store URL, configured partner URL and plugin version to https://plugins.inklura.fr for activation, daily verification and licensed updates. No synchronized catalog, order or customer records are sent to that license service.
 
 == Changelog ==
+
+= 0.8.13 =
+* English-default WooCommerce administration with French translations; coordinated Marketplace companion.
 
 = 0.8.12 =
 Coordinated direct release with PrestaShop 0.8.12, Shopify catalogue/customer/inventory/photo sync and Commerce Pro transport. Optional features remain individually configured.
@@ -117,3 +120,13 @@ Added separate Woo Marketplace distribution, included PrestaShop companion, nati
 
 = 0.6.7 =
 Added required-action notices and settings recovery for blocked synchronization.
+
+== Frequently Asked Questions ==
+
+= Does the WooCommerce Marketplace edition have a 400-product limit? =
+
+No. The Marketplace edition has no built-in product-count cap and needs no separate Inklura license key. The 400-product Essentiel offer belongs to the separate direct-sale plan. Report display limits and batch sizes do not cap synchronization.
+
+= Is the WooCommerce admin available in English? =
+
+Yes, from 0.8.13. English is the default and a French translation is bundled. Native shop content is kept in its original language.

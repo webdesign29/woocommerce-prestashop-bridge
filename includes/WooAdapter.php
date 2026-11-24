@@ -1,5 +1,6 @@
 <?php
 namespace WD29\Bridge;
+require_once __DIR__ . '/I18n.php';
 
 final class WooAdapter
 {
@@ -55,35 +56,35 @@ final class WooAdapter
         if ($nativeId < 1 || !in_array($kind, ['product','order','customer'], true)) { throw new \RuntimeException('Fiche indisponible.'); }
         if ($kind === 'customer') {
             $user = get_userdata($nativeId);
-            if (!$user || !in_array('customer', (array) $user->roles, true)) { throw new \RuntimeException('Client indisponible.'); }
+            if (!$user || !in_array('customer', (array) $user->roles, true)) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Customer indisponible.')); }
             $origin = get_user_meta($nativeId, '_wd29_bridge_customer_origin', true);
-            if (!is_string($origin)) { throw new \RuntimeException('Origine client invalide.'); }
+            if (!is_string($origin)) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Invalid customer origin.')); }
             $link = $this->engine->sql('SELECT record_key FROM {b}account_links WHERE native_id=? LIMIT 1', [$nativeId])[0] ?? null;
             if ($origin !== '') {
-                if (!preg_match('/^ps:customer:[1-9][0-9]{0,14}$/D', $origin) || !$link || $link['record_key'] !== $origin) { throw new \RuntimeException('Correspondance client à vérifier.'); }
+                if (!preg_match('/^ps:customer:[1-9][0-9]{0,14}$/D', $origin) || !$link || $link['record_key'] !== $origin) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Customer mapping needs review.')); }
                 $map = $this->engine->sql('SELECT kind,local_id FROM {b}map WHERE record_key=? LIMIT 1', [$origin])[0] ?? null;
                 $contact = $map && $map['kind'] === 'customer' ? ($this->engine->sql('SELECT record_key FROM {b}contacts WHERE id=? LIMIT 1', [(int) $map['local_id']])[0] ?? null) : null;
-                if (!$contact || $contact['record_key'] !== $origin) { throw new \RuntimeException('Contact synchronisé indisponible.'); }
+                if (!$contact || $contact['record_key'] !== $origin) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Synchronized contact unavailable.')); }
                 return $origin;
             }
-            if ($link) { throw new \RuntimeException('Origine du compte client à vérifier.'); }
+            if ($link) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Customer account origin needs review.')); }
             return Protocol::key('woo', 'customer', $nativeId);
         }
         $order = null;
         if ($kind === 'product') {
-            if (get_post_type($nativeId) !== 'product' || !in_array(get_post_status($nativeId), ['publish','private','draft','pending','future'], true) || !wc_get_product($nativeId)) { throw new \RuntimeException('Produit indisponible.'); }
+            if (get_post_type($nativeId) !== 'product' || !in_array(get_post_status($nativeId), ['publish','private','draft','pending','future'], true) || !wc_get_product($nativeId)) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Product unavailable.')); }
         } else {
             $order = wc_get_order($nativeId);
-            if (!$order || $order->get_type() !== 'shop_order' || !$this->orderSyncable($nativeId)) { throw new \RuntimeException('Commande indisponible.'); }
+            if (!$order || $order->get_type() !== 'shop_order' || !$this->orderSyncable($nativeId)) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Order unavailable.')); }
         }
         $map = $this->engine->sql('SELECT record_key FROM {b}map WHERE kind=? AND local_id=? LIMIT 1', [$kind, $nativeId])[0] ?? null;
         $key = $map ? (string) $map['record_key'] : Protocol::key('woo', $kind, $nativeId);
-        if (!preg_match('/^(woo|ps):' . $kind . ':[1-9][0-9]{0,14}$/D', $key) || (strpos($key, 'woo:') === 0 && $key !== Protocol::key('woo', $kind, $nativeId))) { throw new \RuntimeException('Origine de la fiche à vérifier.'); }
+        if (!preg_match('/^(woo|ps):' . $kind . ':[1-9][0-9]{0,14}$/D', $key) || (strpos($key, 'woo:') === 0 && $key !== Protocol::key('woo', $kind, $nativeId))) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Record origin needs review.')); }
         if ($order) {
             $origin = $order->get_meta('_wd29_bridge_origin');
             $snapshot = $order->get_meta('_wd29_bridge_snapshot');
-            if ($origin && (!$map || strpos($key, 'ps:') !== 0)) { throw new \RuntimeException('Correspondance de commande à vérifier.'); }
-            if (is_array($snapshot) && isset($snapshot['key']) && $snapshot['key'] !== $key) { throw new \RuntimeException('Origine de commande différente.'); }
+            if ($origin && (!$map || strpos($key, 'ps:') !== 0)) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Order mapping needs review.')); }
+            if (is_array($snapshot) && isset($snapshot['key']) && $snapshot['key'] !== $key) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Order origin differs.')); }
         }
         return $key;
     }
@@ -537,7 +538,7 @@ final class WooAdapter
     /** Native labels for the side-by-side admin comparison; never used for sync hashes. */
     public function manualOrderSummary(int $id): array
     {
-        $order=wc_get_order($id); if (!$order) { throw new \RuntimeException('Commande introuvable.'); }
+        $order=wc_get_order($id); if (!$order) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Order not found.')); }
         return ['number'=>(string)$order->get_order_number(),'status'=>$order->get_status(),'status_label'=>wc_get_order_status_name($order->get_status()),'total'=>$order->get_total(),'currency'=>$order->get_currency()];
     }
 

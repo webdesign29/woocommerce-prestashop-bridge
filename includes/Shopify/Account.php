@@ -1,5 +1,6 @@
 <?php
 namespace WD29\Bridge\Shopify;
+require_once __DIR__ . '/../I18n.php';
 
 /** Read-only Shopify app proxy. The signed customer subject is the only account selector. */
 final class Account
@@ -33,16 +34,16 @@ final class Account
     public static function response($request)
     {
         $config=Admin::config();$status=200;
-        if(empty($config['account_proxy']) || ($config['mode']??'')!=='live'){$status=404;$html='<p>Page indisponible.</p>';}
+        if(empty($config['account_proxy']) || ($config['mode']??'')!=='live'){$status=404;$html=\WD29\Bridge\I18n::t('<p>Page unavailable.</p>');}
         else{
             try{
                 $remote=self::subject((string)($_SERVER['QUERY_STRING']??''),$config);
-                if($remote===null){$html='<p>Connectez-vous à votre compte client Shopify pour consulter vos avantages.</p>';}
-                else{$account=self::read($remote,Admin::repo());$html=\Inklura\CommercePro\RewardsAccount::html($account).'<p>Ces avantages sont utilisables en caisse KerAwen et sur les sites reliés au même programme. Leur utilisation au paiement Shopify n’est pas activée.</p>';}
-            }catch(Failure $error){$status=$error->reason==='proxy_authentication_failed'?403:503;$html='<p>Vos avantages sont temporairement indisponibles. Veuillez réessayer ultérieurement.</p>';}
-            catch(\Throwable $error){$status=503;$html='<p>Vos avantages sont temporairement indisponibles. Veuillez réessayer ultérieurement.</p>';}
+                if($remote===null){$html=\WD29\Bridge\I18n::t('<p>Sign in to your Shopify customer account to see your benefits.</p>');}
+                else{$account=self::read($remote,Admin::repo());$html=\Inklura\CommercePro\RewardsAccount::html($account).\WD29\Bridge\I18n::t('<p>These benefits can be redeemed in KerAwen POS and sites connected to the same program. Redemption at Shopify checkout is not enabled.</p>');}
+            }catch(Failure $error){$status=$error->reason==='proxy_authentication_failed'?403:503;$html=\WD29\Bridge\I18n::t('<p>Your benefits are temporarily unavailable. Please try again later.</p>');}
+            catch(\Throwable $error){$status=503;$html=\WD29\Bridge\I18n::t('<p>Your benefits are temporarily unavailable. Please try again later.</p>');}
         }
-        return new \WP_REST_Response('<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vos avantages</title></head><body><main><h1>Vos avantages</h1>'.$html.'</main></body></html>',$status,
+        return new \WP_REST_Response(\WD29\Bridge\I18n::t('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your benefits</title></head><body><main><h1>Your benefits</h1>').$html.'</main></body></html>',$status,
             ['Content-Type'=>'text/html; charset=utf-8','Cache-Control'=>'private, no-store, max-age=0','Surrogate-Control'=>'no-store','Vary'=>'Cookie','X-Robots-Tag'=>'noindex, nofollow','Referrer-Policy'=>'no-referrer','X-Content-Type-Options'=>'nosniff']);
     }
     public static function serve($served,$result,$request,$server)

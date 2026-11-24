@@ -1,3 +1,9 @@
+## 0.8.13 — 2026-11-02
+
+- English-default WooCommerce administration with French translations.
+- Clarify display limits separately from Marketplace catalogue capacity.
+- Coordinated companion version; PrestaShop runtime is unchanged.
+
 # 0.8.12 — 2026-10-21
 
 - Coordinated direct release with PrestaShop 0.8.12. Includes Shopify catalogue, customers/default address, inventory and initial-photo exchange; optional promotions/account consultation retain their explicit permissions and configuration requirements.

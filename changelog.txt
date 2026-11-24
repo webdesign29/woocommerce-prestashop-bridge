@@ -1,5 +1,9 @@
 *** Inklura Sync Changelog ***
 
+2026-11-02 - version 0.8.13
+* English-default WooCommerce admin, French translation catalogue, and explicit report display limits.
+* Marketplace edition has no catalogue-size cap; no separate Inklura subscription or key.
+
 2026-10-21 - version 0.8.12
 * Coordinated direct release of Shopify synchronization and Commerce Pro transport; preserve configuration and history.
 * Ordinary discount creation works on stores without subscriptions.
