@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Inklura Sync
  * Description: Synchronize WooCommerce, PrestaShop and Shopify: catalogue, stock, orders and customers.
- * Version: 0.8.13
+ * Version: 0.9.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -41,7 +41,7 @@ if (!defined('WD29_BRIDGE_VERSION')) {
 require_once __DIR__ . '/includes/I18n.php';
 \WD29\Bridge\I18n::register(__FILE__);
 
-define('WD29_BRIDGE_VERSION', '0.8.13');
+define('WD29_BRIDGE_VERSION', '0.9.0');
 require_once __DIR__ . '/includes/Protocol.php';
 require_once __DIR__ . '/includes/AdminInput.php';
 require_once __DIR__ . '/includes/Licence.php';
@@ -181,6 +181,43 @@ add_action('woocommerce_after_product_object_save', function ($product) { wd29_b
 add_action('woocommerce_product_set_stock', function ($product) { wd29_bridge_capture_later('product', $product->get_parent_id() ?: $product->get_id()); }, 100);
 add_action('woocommerce_variation_set_stock', function ($product) { wd29_bridge_capture_later('product', $product->get_parent_id()); }, 100);
 add_action('woocommerce_after_order_object_save', function ($order) { if ($order->get_type() === 'shop_order') { wd29_bridge_capture_later('order', $order->get_id()); } }, 100);
+/**
+ * 0.9.0: reserve stock at order creation when the partner till (or the local setting) asks for it.
+ * wc_maybe_reduce_stock_levels marks the order "_order_stock_reduced", so the payment does not
+ * reduce it twice; a cancelled order (also an unpaid order cancelled after the hold time) gets its
+ * stock back through WooCommerce itself. A failed payment gives it back here (WooCommerce 11 does
+ * it too; then the flag is already cleared and this hook does nothing).
+ */
+function wd29_bridge_reserve_at_order(int $orderId): void {
+    try {
+        $engine = wd29_bridge(); $order = wc_get_order($orderId);
+        if (!$order || $order->get_type() !== 'shop_order' || !function_exists('wc_maybe_reduce_stock_levels')) { return; }
+        $reduced = (bool) $order->get_data_store()->get_stock_reduced($orderId);
+        if (!\WD29\Bridge\TillPartner::reserveAtOrder($engine->reserveMode(), $engine->mode(), $order->get_status(), $reduced, (bool) $order->get_meta('_wd29_bridge_origin'))) { return; }
+        // The same call WooCommerce makes at payment: reduces once and sets the order's "stock reduced" flag.
+        wc_maybe_reduce_stock_levels($orderId);
+        $order = wc_get_order($orderId);
+        if ($order && $order->get_data_store()->get_stock_reduced($orderId)) {
+            $order->update_meta_data('_inklura_reserved_at_order', gmdate('c'));
+            $order->add_order_note(\WD29\Bridge\I18n::t('Stock reserved when the order was placed (Inklura Sync setting).'), 0, false);
+            $order->save();
+        }
+    } catch (\Throwable $error) {
+        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Operational failure only; no payload or customer data.
+        error_log('Inklura Sync: stock reservation at order creation skipped for order ' . $orderId . '.');
+    }
+}
+add_action('woocommerce_checkout_order_processed', function ($orderId) { wd29_bridge_reserve_at_order((int) $orderId); }, 20, 1);
+add_action('woocommerce_store_api_checkout_order_processed', function ($order) { if ($order instanceof \WC_Order) { wd29_bridge_reserve_at_order((int) $order->get_id()); } }, 20, 1);
+add_action('woocommerce_order_status_failed', function ($orderId) {
+    $order = wc_get_order($orderId);
+    if (!$order || !function_exists('wc_maybe_increase_stock_levels')) { return; }
+    if (\WD29\Bridge\TillPartner::releaseOnFailure((bool) $order->get_meta('_inklura_reserved_at_order'), (bool) $order->get_data_store()->get_stock_reduced((int) $orderId), (bool) $order->get_meta('_wd29_bridge_origin'))) {
+        wc_maybe_increase_stock_levels((int) $orderId);
+        $order = wc_get_order($orderId);
+        if ($order) { $order->add_order_note(\WD29\Bridge\I18n::t('Payment failed: reserved stock released (Inklura Sync).'), 0, false); }
+    }
+}, 20, 1);
 foreach (['woocommerce_can_reduce_order_stock', 'woocommerce_can_restore_order_stock'] as $filter) {
     add_filter($filter, function ($allowed, $order) { return $order && $order->get_meta('_wd29_bridge_origin') ? false : $allowed; }, 100, 2);
 }
@@ -252,8 +289,10 @@ function wd29_bridge_admin(): void {
                 if ($secret !== '' && strlen($secret) < 32) { throw new \RuntimeException(\WD29\Bridge\I18n::t('The shared secret must contain at least 32 characters.')); }
                 $policy = sanitize_key($_POST['conflict_policy'] ?? 'review');
                 if (!in_array($policy, ['review','woo','ps'], true)) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Invalid conflict policy.')); }
+                $reserve = sanitize_key($_POST['reserve_stock'] ?? 'partner');
+                if (!in_array($reserve, \WD29\Bridge\TillPartner::LOCAL_RESERVE, true)) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Invalid stock reservation setting.')); }
                 $engine->validateSettings($mode, $peer, $secret !== '' ? $secret : ($config['secret'] ?? ''));
-                update_option('wd29_bridge_config', ['mode' => $mode, 'peer' => $peer, 'secret' => $secret !== '' ? $secret : ($config['secret'] ?? ''), 'conflict_policy' => $policy, 'native_customers'=>!empty($_POST['native_customers']), 'sync_gallery_removals'=>!empty($_POST['sync_gallery_removals']), 'kerawen_accounts'=>!empty($_POST['kerawen_accounts'])] + $config, false);
+                update_option('wd29_bridge_config', ['mode' => $mode, 'peer' => $peer, 'secret' => $secret !== '' ? $secret : ($config['secret'] ?? ''), 'conflict_policy' => $policy, 'native_customers'=>!empty($_POST['native_customers']), 'sync_gallery_removals'=>!empty($_POST['sync_gallery_removals']), 'kerawen_accounts'=>!empty($_POST['kerawen_accounts']), 'reserve_stock'=>$reserve, 'till_collected_completes'=>!empty($_POST['till_collected_completes'])] + $config, false);
                 $message = \WD29\Bridge\I18n::t('Settings saved.') . $engine->settingsChanged($config);
             } elseif ($action === 'restore_gallery') {
                 $engine->adapter->restoreGallery((\WD29\Bridge\AdminInput::text($_POST, 'gallery_record', '') ?? '')); $message=\WD29\Bridge\I18n::t('Gallery images reattached; product captured.');
@@ -274,7 +313,7 @@ function wd29_bridge_admin(): void {
                 }
                 update_option('wd29_bridge_status_mapping',$mapping,false);
                 $message=\WD29\Bridge\I18n::t('Status mappings saved; mirrors updated: ').$engine->adapter->applyStatusMappings();
-            } elseif ($action === 'normalize_stock') { $message=wp_json_encode($engine->adapter->normalizeUnknownVariantStock(max(0,(int)(\WD29\Bridge\AdminInput::text($_POST, 'offset', '0') ?? '0')))); } elseif ($action === 'health') { $message = wp_json_encode($engine->peer(['op' => 'health'])); }
+            } elseif ($action === 'normalize_stock') { $message=wp_json_encode($engine->adapter->normalizeUnknownVariantStock(max(0,(int)(\WD29\Bridge\AdminInput::text($_POST, 'offset', '0') ?? '0')))); } elseif ($action === 'health') { $answer = $engine->peer(['op' => 'health']); $engine->rememberPartner($answer); $message = wp_json_encode($answer); }
             elseif ($action === 'tick') { $engine->tick(); $message = \WD29\Bridge\I18n::t('Queue processed: see the result below.'); }
             elseif ($action === 'retry') { $engine->retry(); $message = \WD29\Bridge\I18n::t('Failed events requeued.'); }
             elseif ($action === 'resolve_order_upgrades') { $message = \WD29\Bridge\I18n::t('Equivalent order updates requeued: ') . $engine->retryEquivalentOrderConflicts(); }
@@ -309,6 +348,17 @@ function wd29_bridge_admin(): void {
     echo '<p><label><input type="checkbox" name="native_customers" value="1" '.checked(!empty($config['native_customers']),true,false).\WD29\Bridge\I18n::t('> Create native customer accounts for registered customers from the other store (independent passwords, no merging by email)</label></p>');
     echo '<p><label><input type="checkbox" name="sync_gallery_removals" value="1" '.checked(!empty($config['sync_gallery_removals']),true,false).\WD29\Bridge\I18n::t('> Detach imported images removed from the partner store (retain files and manually added images)</label></p>');
     echo '<p><label><input type="checkbox" name="kerawen_accounts" value="1" '.checked(!empty($config['kerawen_accounts']),true,false).\WD29\Bridge\I18n::t('> Show KerAwen points and benefits in the WooCommerce customer account (read only)</label></p>');
+    // 0.9.0: web order stock reservation and partner till order statuses.
+    $partner = $engine->partnerProfile(); $partnerReserve = $partner['settings']['reserve_stock'] ?? '';
+    echo '<h2>' . esc_html(\WD29\Bridge\I18n::t('Web orders and stock')) . '</h2><p><label>' . esc_html(\WD29\Bridge\I18n::t('Reserve the stock of a web order')) . ' <select name="reserve_stock">';
+    foreach (['partner' => \WD29\Bridge\I18n::t('As set in the partner till') . ($partnerReserve !== '' ? ' (' . ($partnerReserve === 'order' ? \WD29\Bridge\I18n::t('when ordered') : \WD29\Bridge\I18n::t('when paid')) . ')' : ''), 'payment' => \WD29\Bridge\I18n::t('When paid (WooCommerce default)'), 'order' => \WD29\Bridge\I18n::t('When ordered, before payment')] as $value => $label) {
+        echo '<option value="' . esc_attr($value) . '" ' . selected($config['reserve_stock'] ?? 'partner', $value, false) . '>' . esc_html($label) . '</option>';
+    }
+    echo '</select></label></p><p class="description">' . esc_html(\WD29\Bridge\I18n::t('Currently applied: ')) . '<strong>' . esc_html($engine->reserveMode() === 'order' ? \WD29\Bridge\I18n::t('when ordered') : \WD29\Bridge\I18n::t('when paid')) . '</strong>. ' . esc_html(\WD29\Bridge\I18n::t('When ordered: a failed payment or a cancelled order releases the stock.')) . '</p>';
+    if ($engine->reserveMode() === 'order' && (int) get_option('woocommerce_hold_stock_minutes', 0) < 1) {
+        echo '<div class="notice notice-warning inline"><p>' . esc_html(\WD29\Bridge\I18n::t('Set "Hold stock (minutes)" in WooCommerce > Settings > Products > Inventory (for example 60), so unpaid orders are cancelled and their stock released.')) . '</p></div>';
+    }
+    echo '<p><label><input type="checkbox" name="till_collected_completes" value="1" '.checked(!empty($config['till_collected_completes']),true,false).'> '.esc_html(\WD29\Bridge\I18n::t('Complete the order when the till marks it as handed to the customer (sends the WooCommerce "completed" email)')).'</label></p>';
     echo \WD29\Bridge\I18n::t('<button class="button button-primary" name="bridge_action" value="save">Save settings</button></form><hr><form method="post">');
     wp_nonce_field('wd29_bridge_admin');
     echo \WD29\Bridge\I18n::t('<p><label>Product or variation identity <input name="gallery_record" placeholder="ps:product:123"></label> <button class="button" name="bridge_action" value="restore_gallery">Reattach detached images</button></p><p>Reattaches retained images for this record, then captures the product.</p>');

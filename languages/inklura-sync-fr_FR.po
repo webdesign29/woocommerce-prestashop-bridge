@@ -1870,3 +1870,45 @@ msgstr "à examiner"
 
 msgid "<p>Page unavailable.</p>"
 msgstr "<p>Page indisponible.</p>"
+
+msgid "Stock reserved when the order was placed (Inklura Sync setting)."
+msgstr "Stock réservé au moment de la commande (réglage Inklura Sync)."
+
+msgid "Payment failed: reserved stock released (Inklura Sync)."
+msgstr "Paiement échoué : le stock réservé est de nouveau disponible (Inklura Sync)."
+
+msgid "Invalid stock reservation setting."
+msgstr "Réglage de réservation du stock invalide."
+
+msgid "Web orders and stock"
+msgstr "Commandes web et stock"
+
+msgid "Reserve the stock of a web order"
+msgstr "Réserver le stock d’une commande web"
+
+msgid "As set in the partner till"
+msgstr "Comme réglé dans la caisse partenaire"
+
+msgid "when ordered"
+msgstr "à la commande"
+
+msgid "when paid"
+msgstr "au paiement"
+
+msgid "When paid (WooCommerce default)"
+msgstr "Au paiement (fonctionnement habituel de WooCommerce)"
+
+msgid "When ordered, before payment"
+msgstr "À la commande, avant le paiement"
+
+msgid "Currently applied: "
+msgstr "Appliqué actuellement : "
+
+msgid "When ordered: a failed payment or a cancelled order releases the stock."
+msgstr "À la commande : un paiement échoué ou une commande annulée rend le stock disponible."
+
+msgid "Set \"Hold stock (minutes)\" in WooCommerce > Settings > Products > Inventory (for example 60), so unpaid orders are cancelled and their stock released."
+msgstr "Renseignez « Conserver le stock (minutes) » dans WooCommerce > Réglages > Produits > Inventaire (par exemple 60) : les commandes non payées sont alors annulées et leur stock libéré."
+
+msgid "Complete the order when the till marks it as handed to the customer (sends the WooCommerce \"completed\" email)"
+msgstr "Terminer la commande quand la caisse la marque remise au client (envoie l’e-mail WooCommerce « commande terminée »)"

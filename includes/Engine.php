@@ -7,6 +7,7 @@ require_once __DIR__.'/ManualRecords.php';
 require_once __DIR__.'/ProductLinks.php';
 require_once __DIR__.'/RecordPanel.php';
 require_once __DIR__.'/CustomerRecordGuard.php';
+require_once __DIR__.'/TillPartner.php';
 
 /** Durable transport and reconciliation. Native platform operations live in adapters. */
 final class Engine
@@ -243,7 +244,7 @@ final class Engine
             return \inklura_commerce_receive($this,$message);
         }
         if ($op === 'health') {
-            return ['ok' => true, 'protocol' => Protocol::VERSION, 'platform' => $this->adapter->site(), 'mode' => $this->mode(), 'worker'=>$this->adapter->workerStatus(), 'diagnostics'=>$this->diagnostics()];
+            return ['ok' => true, 'protocol' => Protocol::VERSION, 'platform' => $this->adapter->site(), 'mode' => $this->mode(), 'worker'=>$this->adapter->workerStatus(), 'diagnostics'=>$this->diagnostics()] + $this->partnerHealth();
         }
         if ($op === 'product_link') {
             if (!isset($message['key']) || !is_string($message['key'])) { throw new \InvalidArgumentException('Invalid product identity.'); }
@@ -346,7 +347,7 @@ final class Engine
             $this->sql('SELECT RELEASE_LOCK(?)', [$lock]);
         }
         if ($wakePeer) {
-            try { $this->peer(['op' => 'tick']); $this->resolveIssue('peer'); }
+            try { $this->rememberPartner($this->peer(['op' => 'tick'])); $this->resolveIssue('peer'); }
             catch (\Throwable $error) { $this->recordIssue('peer', 'peer_unreachable'); $this->adapter->notice($error->getMessage()); }
         }
     }
@@ -396,6 +397,11 @@ final class Engine
                     $this->adapter->stockDelta($map, $delta);
                     $this->sql('UPDATE {b}map SET quantity=quantity+? WHERE record_key=?', [$delta, $key]);
                 }
+            } elseif ($kind === 'order' && ($handling = TillPartner::handling($payload)) !== null) {
+                // A till status about an order of THIS shop: a note and one meta field, no snapshot, no fingerprint.
+                if (strpos($key, $this->adapter->site() . ':order:') !== 0 || !$map) { throw new \RuntimeException('Till status for an unknown order.'); }
+                if (!method_exists($this->adapter, 'applyTillHandling')) { throw new \RuntimeException('Till statuses are not supported by this adapter.'); }
+                $this->adapter->applyTillHandling((int) $map['local_id'], $handling, !empty($this->config()['till_collected_completes']));
             } else {
                 $data = $payload['data'] ?? [];
                 if (($data['key'] ?? '') !== $key) { throw new \RuntimeException('Payload identity mismatch.'); }
@@ -858,6 +864,35 @@ final class Engine
     private function resolveIssue(string $key): void { $this->sql('DELETE FROM {b}issues WHERE issue_key=?',[$key]); }
 
     /** Machine-readable, payload-free report suitable for local monitoring and signed health checks. */
+    /** The partner till's profile (accepted features, reservation setting), or [] when none was received. */
+    public function partnerProfile(): array
+    {
+        return method_exists($this->adapter, 'partnerProfile') ? (array) $this->adapter->partnerProfile() : (array) ($this->config()['partner_profile'] ?? []);
+    }
+
+    /** Keep what a partner says in a tick or health answer; an answer without these fields changes nothing. */
+    public function rememberPartner($answer, ?int $now = null): void
+    {
+        $profile = TillPartner::profileFromAnswer($answer, $now ?? time());
+        if ($profile === null) { return; }
+        $old = $this->partnerProfile(); unset($old['at']); $cmp = $profile; unset($cmp['at']);
+        if ($old == $cmp && (time() - (int) strtotime((string) ($this->partnerProfile()['at'] ?? ''))) < 3600) { return; }
+        if (method_exists($this->adapter, 'partnerProfile')) { $this->adapter->partnerProfile($profile); }
+        else { $config = $this->config(); $config['partner_profile'] = $profile; $this->adapter->saveConfig($config); }
+    }
+
+    /** Effective stock reservation moment of web orders: "payment" (WooCommerce default) or "order". */
+    public function reserveMode(): string
+    {
+        return TillPartner::reserveMode($this->config(), $this->partnerProfile());
+    }
+
+    /** Fields added to the health answer for a partner till (ignored by older partners). */
+    private function partnerHealth(): array
+    {
+        return ['version' => method_exists($this->adapter, 'pluginVersion') ? $this->adapter->pluginVersion() : '', 'capabilities' => TillPartner::CAPABILITIES, 'reserve_stock' => $this->reserveMode()];
+    }
+
     public function diagnostics(?int $now=null): array
     {
         $now=$now??time(); $worker=$this->adapter->workerStatus(); $at=strtotime($worker['at']??'');
@@ -892,7 +927,8 @@ final class Engine
             $issues[]=['code'=>$issue['code'],'severity'=>'error','record'=>$issue['issue_key'],'age_seconds'=>max(0,$now-(int)$issue['first_seen']),'occurrences'=>(int)$issue['occurrences'],
                 'action'=>strpos($issue['code'],'deletion_')===0?\WD29\Bridge\I18n::t('A source product was not found. Check its latest snapshot and database availability; keep the original mapping. Archiving will be retried; the source will not be recreated.'):($issue['code']==='capture_failed'?\WD29\Bridge\I18n::t('Review this record and its capture message; fix unsupported or invalid fields. A successful new capture clears the alert.'):\WD29\Bridge\I18n::t('Check HTTPS access to the partner store and the shared configuration; a successful exchange clears the alert.'))];
         }
-        return ['ok'=>!$issues,'mode'=>$mode,'configured_mode'=>$configured,'licence'=>$this->licence()->gate($now)[1],'worker_age_seconds'=>$workerAge,'queue'=>$queue,'issues'=>$issues];
+        // orders: this shop takes the partner till's order status events (TillPartner::handling).
+        return ['ok'=>!$issues,'mode'=>$mode,'configured_mode'=>$configured,'licence'=>$this->licence()->gate($now)[1],'worker_age_seconds'=>$workerAge,'queue'=>$queue,'issues'=>$issues,'orders'=>$this->adapter->site()==='woo'];
     }
 
     private function licenceIssues(string $configured, int $now): array

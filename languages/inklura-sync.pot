@@ -1,14 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Inklura Sync 0.8.13\n"
-"MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-11-02 14:00+0000\n"
-"Last-Translator: Inklura\n"
-"Language-Team: Inklura\n"
 "Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Language: \n"
-"Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
 msgid " %, most common catalogue rate.</small> "
 msgstr ""
@@ -403,6 +395,9 @@ msgstr ""
 msgid "<p>No original records in this batch.</p>"
 msgstr ""
 
+msgid "<p>Page unavailable.</p>"
+msgstr ""
+
 msgid "<p>Sign in to your Shopify customer account to see your benefits.</p>"
 msgstr ""
 
@@ -512,6 +507,9 @@ msgid "Archive SHA-256 mismatch: update cancelled."
 msgstr ""
 
 msgid "Archived"
+msgstr ""
+
+msgid "As set in the partner till"
 msgstr ""
 
 msgid "Attempts"
@@ -649,6 +647,9 @@ msgstr ""
 msgid "Comparison unavailable. Refresh the page or check diagnostics."
 msgstr ""
 
+msgid "Complete the order when the till marks it as handed to the customer (sends the WooCommerce \"completed\" email)"
+msgstr ""
+
 msgid "Completed"
 msgstr ""
 
@@ -737,6 +738,9 @@ msgid "Credit note"
 msgstr ""
 
 msgid "Currency"
+msgstr ""
+
+msgid "Currently applied: "
 msgstr ""
 
 msgid "Custom field mappings saved."
@@ -983,6 +987,9 @@ msgid "Invalid source identity."
 msgstr ""
 
 msgid "Invalid status mappings."
+msgstr ""
+
+msgid "Invalid stock reservation setting."
 msgstr ""
 
 msgid "Invalid variation preview."
@@ -1288,6 +1295,9 @@ msgstr ""
 msgid "Pause for review"
 msgstr ""
 
+msgid "Payment failed: reserved stock released (Inklura Sync)."
+msgstr ""
+
 msgid "Payment pending"
 msgstr ""
 
@@ -1429,6 +1439,9 @@ msgstr ""
 msgid "Reports"
 msgstr ""
 
+msgid "Reserve the stock of a web order"
+msgstr ""
+
 msgid "Response unavailable or session expired. Reload and restart: records already applied will be recognized."
 msgstr ""
 
@@ -1472,6 +1485,9 @@ msgid "Session expired or access denied. Refresh the page."
 msgstr ""
 
 msgid "Session expired. Refresh the page."
+msgstr ""
+
+msgid "Set \"Hold stock (minutes)\" in WooCommerce > Settings > Products > Inventory (for example 60), so unpaid orders are cancelled and their stock released."
 msgstr ""
 
 msgid "Set unknown Woo variation quantities to zero"
@@ -1547,6 +1563,9 @@ msgid "Stock differs. "
 msgstr ""
 
 msgid "Stock movements use the synchronization queue; this action does not force equal quantities."
+msgstr ""
+
+msgid "Stock reserved when the order was placed (Inklura Sync setting)."
 msgstr ""
 
 msgid "Stop requested: finishing the current record…"
@@ -1795,7 +1814,19 @@ msgstr ""
 msgid "View activity"
 msgstr ""
 
+msgid "Web orders and stock"
+msgstr ""
+
 msgid "Webhooks configured: "
+msgstr ""
+
+msgid "When ordered, before payment"
+msgstr ""
+
+msgid "When ordered: a failed payment or a cancelled order releases the stock."
+msgstr ""
+
+msgid "When paid (WooCommerce default)"
 msgstr ""
 
 msgid "Without a verified key, live mode remains available until "
@@ -1867,6 +1898,9 @@ msgstr ""
 msgid "to review"
 msgstr ""
 
-
-msgid "<p>Page unavailable.</p>"
+msgid "when ordered"
 msgstr ""
+
+msgid "when paid"
+msgstr ""
+

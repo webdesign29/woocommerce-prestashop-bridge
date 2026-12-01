@@ -572,12 +572,63 @@ final class WooAdapter
                 'name' => $item->get_name(), 'quantity' => (int) $item->get_quantity(),
                 'net' => $item->get_total(), 'tax' => $item->get_total_tax()];
         }
-        return ['key' => $this->engine->identity('order', $id), 'number' => (string) $o->get_order_number(),
+        $snapshot = ['key' => $this->engine->identity('order', $id), 'number' => (string) $o->get_order_number(),
             'status' => $o->get_status(), 'currency' => $o->get_currency(), 'total' => $o->get_total(),
             'customer_key'=>OrderCustomers::source($this->engine,(int)$o->get_customer_id()),
             'tax' => $o->get_total_tax(), 'shipping_net' => $o->get_shipping_total(), 'shipping_tax' => $o->get_shipping_tax(),
             'discount' => $o->get_discount_total(), 'billing' => $o->get_address('billing'), 'shipping' => $o->get_address('shipping'),
             'refunds'=>Refunds::export($o), 'custom_fields'=>CustomFields::export($o,'order'), 'items' => $items, 'created' => $o->get_date_created() ? $o->get_date_created()->date('c') : null];
+        // 0.9.0: payment and shipping details, only for a partner till that accepts them
+        // (a PrestaShop partner keeps the snapshot shape it knows).
+        if (TillPartner::accepts($this->engine->partnerProfile(), 'order_details')) { $snapshot += $this->orderDetails($o); }
+        return $snapshot;
+    }
+
+    /** Payment method and statuses, shipping method, status and tracking of a native order (TillPartner::orderDetails). */
+    private function orderDetails($o): array
+    {
+        $methods = []; $methodTitle = [];
+        foreach ($o->get_shipping_methods() as $line) { $methods[] = (string) $line->get_method_id(); $methodTitle[] = (string) $line->get_name(); }
+        $meta = [];
+        foreach (['_wc_shipment_tracking_items', '_aftership_tracking_items', '_tracking_number', '_tracking_provider', '_tracking_url'] as $field) {
+            $value = $o->get_meta($field);
+            if ($value !== '' && $value !== null && $value !== []) { $meta[$field] = $value; }
+        }
+        $needsShipping = (bool) $methods;
+        if (!$methods) {
+            foreach ($o->get_items() as $item) { $product = $item->get_product(); if ($product && $product->needs_shipping()) { $needsShipping = true; break; } }
+        }
+        return TillPartner::orderDetails([
+            'status' => $o->get_status(), 'status_label' => wc_get_order_status_name($o->get_status()),
+            'payment_method' => $o->get_payment_method(), 'payment_method_title' => $o->get_payment_method_title(),
+            'date_paid' => $o->get_date_paid() ? $o->get_date_paid()->date('c') : '',
+            'date_completed' => $o->get_date_completed() ? $o->get_date_completed()->date('c') : '',
+            'total' => (float) $o->get_total(), 'refunded' => (float) $o->get_total_refunded(), 'needs_payment' => (float) $o->get_total() > 0,
+            'shipping_method_ids' => $methods, 'shipping_method' => implode(', ', array_filter($methodTitle)), 'needs_shipping' => $needsShipping, 'meta' => $meta,
+        ]);
+    }
+
+    /** Partner till profile (TillPartner::profileFromAnswer), its own option so a tick never rewrites the settings. */
+    public function partnerProfile(?array $profile = null): array
+    {
+        if ($profile !== null) { update_option('wd29_bridge_partner', $profile, false); return $profile; }
+        return (array) get_option('wd29_bridge_partner', []);
+    }
+
+    /** A till status about a native order: private note + meta; optionally completes a collected order. */
+    public function applyTillHandling(int $id, array $handling, bool $completeOnCollected): void
+    {
+        $o = wc_get_order($id);
+        if (!$o || $o->get_type() !== 'shop_order') { throw new \RuntimeException('Order not found.'); }
+        $last = $o->get_meta('_inklura_till_handling');
+        if (is_array($last) && ($last['status'] ?? '') === $handling['status'] && ($last['at'] ?? '') === $handling['at']) { return; }
+        $o->update_meta_data('_inklura_till_handling', $handling);
+        $o->add_order_note(TillPartner::handlingNote($handling), 0, false);
+        if (TillPartner::completesOrder($handling, $completeOnCollected, $o->get_status())) {
+            $o->update_status('completed', 'Caisse : commande remise au client.');
+        } else {
+            $o->save();
+        }
     }
 
     /** Return a conflict-comparison snapshot only after checking hidden native mirror edits. */

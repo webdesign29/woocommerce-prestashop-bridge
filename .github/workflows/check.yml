@@ -11,6 +11,8 @@ jobs:
           while IFS= read -r -d '' file; do php -l "$file"; done < <(find . -name '*.php' -not -path './vendor/*' -print0)
       - name: Protocol regression checks
         run: php tests/protocol.php
+      - name: Partner till checks (order details, stock reservation, till statuses)
+        run: php tests/till-partner.php
       - name: Manual order regression checks
         run: php tests/manual-orders.php
       - name: Product and contact manual sync checks

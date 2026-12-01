@@ -1,5 +1,11 @@
 *** Inklura Sync Changelog ***
 
+2026-12-01 - version 0.9.0
+* Partner till (caisse.bzh): web orders now carry the payment method, payment status, shipping method, shipping status and tracking numbers; sent only to a partner that announces it accepts them.
+* Optional stock reservation when the order is placed (before payment), following the partner till's setting or a local choice; a failed payment or a cancelled order releases the stock.
+* Order status events sent by the partner till (preparing, ready, handed over, cancelled) are applied as private order notes, with an optional completion when the order is handed over. They no longer fail in the queue.
+* Health answers announce the plugin version, capabilities and effective reservation setting. Protocol version unchanged; older partners are unaffected.
+
 2026-11-02 - version 0.8.13
 * English-default WooCommerce admin, French translation catalogue, and explicit report display limits.
 * Marketplace edition has no catalogue-size cap; no separate Inklura subscription or key.
