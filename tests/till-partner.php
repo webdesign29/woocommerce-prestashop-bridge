@@ -102,6 +102,7 @@ $e->rememberPartner(['ok'=>true]);
 check($e->reserveMode()==='order','A bare tick answer erased the partner profile');
 $a->config['reserve_stock']='payment';check($e->reserveMode()==='payment','Local setting not applied');unset($a->config['reserve_stock']);
 check($e->receive(['source'=>'ps','op'=>'health'])['reserve_stock']==='order','Health does not report the effective setting');
+check($e->receive(['source'=>'ps','op'=>'health'])['reserve_stock_local']==='partner','Health does not report the local choice');
 // a till status about a mapped native order is applied, not failed
 $e->bind('woo:order:7','order',7);
 $e->receive(['source'=>'ps','op'=>'events','events'=>[['id'=>str_repeat('b',32),'kind'=>'order','key'=>'woo:order:7','payload'=>['status'=>'ready','at'=>'2026-12-01T10:00:00Z','by'=>'Marie']]]]);
