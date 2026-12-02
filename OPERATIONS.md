@@ -2,6 +2,28 @@
 
 Run on the hosting server under the site's existing service account, with its normal PHP CLI version/extensions and filesystem permissions. Do not run a persistent job on an administrator's laptop. The CLI bootstraps the active platform and uses its stored bridge settings: no shared secret belongs in a command, crontab or log. The endpoint accepts CLI only and responds 404 over HTTP.
 
+## Updating on hosts whose opcache never re-reads files
+
+With `opcache.validate_timestamps=0` (common on shared PHP-FPM hosting), an update made from the command line (wp-cli, unzip, rsync) reaches only the PHP process that made it: the site keeps running the previous version's compiled files, or a mix of old and new files, until PHP-FPM is reloaded. Check with `php-fpm -i | grep validate_timestamps` or the site's phpinfo.
+
+From 0.9.4 the extension handles it: on each load it compares its running version with the one written on disk (one `stat` while nothing changed) and, when they differ, invalidates its own PHP files (`opcache_invalidate`, no other site affected); the first request on the new code records it. An update from **Extensions** in wp-admin drops the old files at once (`upgrader_process_complete`). Hosts that set `opcache.restrict_api` refuse this call: reset the files as below.
+
+**Once, when updating from 0.9.3 or earlier** (the old code does not have this check), or when `opcache.restrict_api` is set: invalidate the extension's files inside the site's own PHP-FPM pool, without reloading the pool shared with other sites. Write this script outside the web root, readable by the site's account, under a file name never used before (the same opcache setting keeps serving an older script saved at the same path), then run it through the pool's socket and delete it:
+
+```php
+<?php // /tmp/inklura-sync-opcache.php
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator('/srv/wordpress/wp-content/plugins/woocommerce-prestashop-bridge', FilesystemIterator::SKIP_DOTS)) as $f) {
+    if ($f->getExtension() === 'php') { opcache_invalidate($f->getPathname(), true); }
+}
+echo "ok\n";
+```
+
+```sh
+SCRIPT_FILENAME=/tmp/inklura-sync-opcache.php REQUEST_METHOD=GET cgi-fcgi -bind -connect /run/php/php8.4-fpm-<pool>.sock
+```
+
+Then check the version served: **WooCommerce → Inklura Sync** shows it, and the partner's `health` answer carries `version`. Reloading PHP-FPM also works but empties the cache of every site on the server.
+
 ## Verify before scheduling
 
 Replace all example paths with your server paths:

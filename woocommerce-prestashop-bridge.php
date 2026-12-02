@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Inklura Sync
  * Description: Synchronize WooCommerce, PrestaShop and Shopify: catalogue, stock, orders and customers.
- * Version: 0.9.3
+ * Version: 0.9.4
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -41,7 +41,12 @@ if (!defined('WD29_BRIDGE_VERSION')) {
 require_once __DIR__ . '/includes/I18n.php';
 \WD29\Bridge\I18n::register(__FILE__);
 
-define('WD29_BRIDGE_VERSION', '0.9.3');
+define('WD29_BRIDGE_VERSION', '0.9.4');
+// Hosts whose opcache never re-reads files keep running the previous version after
+// a command-line update: detect it and drop the stale compiled files (0.9.4).
+require_once __DIR__ . '/includes/CodeCache.php';
+\WD29\Bridge\CodeCache::check(WD29_BRIDGE_VERSION, __FILE__);
+add_action('upgrader_process_complete', function () { \WD29\Bridge\CodeCache::afterUpgrade(__FILE__); }, 5);
 require_once __DIR__ . '/includes/Protocol.php';
 require_once __DIR__ . '/includes/AdminInput.php';
 require_once __DIR__ . '/includes/Licence.php';
