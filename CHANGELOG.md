@@ -1,3 +1,7 @@
+## 0.9.1 — 2026-12-02
+
+- Shared attributes kept on received products: `WooAdapter::applyProduct` used to rebuild every received attribute as a product-level attribute, so a product published by the partner (for example caisse.bzh "Publier sur le site") left the shop's Colour / Size filters. An attribute whose label matches a store attribute (Products > Attributes, case and HTML entities ignored) now stays a taxonomy attribute: options become its terms (created when missing, never duplicated), variations store the term slug, and the export reads back the same label and values (stable hash, idempotent replay). Attributes without a shared match stay on the product. Opt out with `shared_attributes: false` in `wd29_bridge_config`. Native check: `wp eval-file tests/shared-attributes-wordpress.php` on the disposable `wd29woo` install.
+
 ## 0.9.0 — 2026-12-01
 
 - Partner till (caisse.bzh) order details: when the partner announces `accepts: ["order_details"]` in its `tick`/`health` answer, native order snapshots add `status_label`, `payment_method`, `payment_method_title`, `date_paid`, `payment_status`, `fulfilment`, `shipping_method`, `shipping_status`, `tracking` (WooCommerce Shipment Tracking, AfterShip or `_tracking_number` meta; at most 5) and `date_completed`. A PrestaShop partner keeps receiving the previous snapshot shape.

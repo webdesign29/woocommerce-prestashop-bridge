@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-12-02 - version 0.9.1
+* Received product attributes named like one of the store's shared attributes (Products > Attributes, used by the shop filters) now stay on that shared attribute: missing terms are created, variations use the term, and the product stays in the Colour / Size filters. Other attributes stay on the product as before. Setting shared_attributes=false keeps the previous behaviour.
+
 2026-12-01 - version 0.9.0
 * Partner till (caisse.bzh): web orders now carry the payment method, payment status, shipping method, shipping status and tracking numbers; sent only to a partner that announces it accepts them.
 * Optional stock reservation when the order is placed (before payment), following the partner till's setting or a local choice; a failed payment or a cancelled order releases the stock.

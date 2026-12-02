@@ -115,5 +115,5 @@ $cs = $e->adapter->order($pk->get_id());
 ok($cs['shipping_status'] === 'picked_up', 'completed pickup reads as picked up');
 // 9. health answer
 $h = $e->receive(['source' => 'ps', 'op' => 'health']);
-ok($h['version'] === '0.9.0' && $h['reserve_stock'] === 'order' && $h['diagnostics']['orders'] === true, 'health announces version, setting, order statuses');
+ok($h['version'] === WD29_BRIDGE_VERSION && $h['reserve_stock'] === 'order' && $h['diagnostics']['orders'] === true, 'health announces version, setting, order statuses');
 echo "ALL INTEGRATION CHECKS PASSED\n";

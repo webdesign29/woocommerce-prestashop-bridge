@@ -388,10 +388,22 @@ final class WooAdapter
             if ($parent) { $categories[] = $parent; }
         }
         $p->set_category_ids($categories);
-        $attributes = [];
+        $attributes = []; $shared = [];
         foreach ($data['attributes'] as $row) {
             $attribute = new \WC_Product_Attribute();
-            $attribute->set_name($row['name']); $attribute->set_options($row['options']);
+            // An attribute named like one of the store's shared attributes (Products >
+            // Attributes, used by the shop filters) is kept on that shared attribute, with its
+            // terms, instead of being rebuilt on the product (export reads it back by label).
+            $taxonomy = $this->sharedAttribute((string) $row['name']);
+            if ($taxonomy !== '') {
+                $terms = [];
+                foreach ($row['options'] as $option) { $terms[] = $this->sharedTerm($taxonomy, (string) $option); }
+                $attribute->set_id((int) wc_attribute_taxonomy_id_by_name($taxonomy));
+                $attribute->set_name($taxonomy); $attribute->set_options($terms);
+                $shared[(string) $row['name']] = $taxonomy;
+            } else {
+                $attribute->set_name($row['name']); $attribute->set_options($row['options']);
+            }
             $attribute->set_visible(true); $attribute->set_variation((bool) $row['variation']);
             $attributes[] = $attribute;
         }
@@ -413,7 +425,7 @@ final class WooAdapter
             if (!$v || ($vm && $v->get_parent_id() !== $p->get_id())) { throw new \RuntimeException('Variation parent mismatch.'); }
             $v->set_parent_id($p->get_id()); $v->set_sku($row['sku']);
             $v->set_status($row['status'] === 'publish' ? 'publish' : 'private');
-            $v->set_attributes(array_combine(array_map('sanitize_title', array_keys($row['attributes'])), array_values($row['attributes'])));
+            $v->set_attributes($this->variationAttributes($row['attributes'], $shared));
             $this->applyPrices($v, $row['prices']);
             $this->applyExtraFields($v,$row);
             $v->set_weight(wc_get_weight((float) $row['weight_kg'], get_option('woocommerce_weight_unit', 'kg'), 'kg'));
@@ -434,6 +446,57 @@ final class WooAdapter
             Gallery::apply($v,$ids,!empty($this->config()['sync_gallery_removals'])); $v->save();
         }
         return $p->get_id();
+    }
+
+    /** Taxonomy of the store's shared attribute whose label is $label, or '' (setting
+     *  shared_attributes=false keeps every received attribute on the product). */
+    private function sharedAttribute(string $label): string
+    {
+        if (($this->config()['shared_attributes'] ?? true) === false || $label === '' || !function_exists('wc_get_attribute_taxonomies')) { return ''; }
+        $want = $this->attributeKey($label);
+        foreach (wc_get_attribute_taxonomies() as $row) {
+            $taxonomy = wc_attribute_taxonomy_name($row->attribute_name);
+            if (taxonomy_exists($taxonomy) && $this->attributeKey((string) $row->attribute_label) === $want) { return $taxonomy; }
+        }
+        return '';
+    }
+    private function attributeKey(string $label): string
+    {
+        return function_exists('mb_strtolower') ? mb_strtolower(trim(html_entity_decode($label, ENT_QUOTES, 'UTF-8')), 'UTF-8') : strtolower(trim(html_entity_decode($label, ENT_QUOTES, 'UTF-8')));
+    }
+    /** Term of a shared attribute by its name, created when the store does not have it yet. */
+    private function sharedTerm(string $taxonomy, string $name): int
+    {
+        $name = trim($name);
+        $term = get_term_by('name', $name, $taxonomy);
+        if (!$term) {
+            foreach (get_terms(['taxonomy' => $taxonomy, 'hide_empty' => false]) as $candidate) {
+                if ($this->attributeKey($candidate->name) === $this->attributeKey($name)) { $term = $candidate; break; }
+            }
+        }
+        if ($term && !is_wp_error($term)) { return (int) $term->term_id; }
+        $created = wp_insert_term($name, $taxonomy);
+        if (is_wp_error($created)) {
+            $existing = $created->get_error_data('term_exists');
+            if ($existing) { return (int) $existing; }
+            throw new \RuntimeException('Attribute term creation failed.');
+        }
+        return (int) $created['term_id'];
+    }
+    /** Variation attributes: shared ones by taxonomy and term slug, the others by name. */
+    private function variationAttributes(array $values, array $shared): array
+    {
+        $out = [];
+        foreach ($values as $label => $value) {
+            $label = (string) $label; $value = (string) $value;
+            if (isset($shared[$label])) {
+                $term = get_term((int) $this->sharedTerm($shared[$label], $value), $shared[$label]);
+                $out[$shared[$label]] = ($term && !is_wp_error($term)) ? $term->slug : sanitize_title($value);
+            } else {
+                $out[sanitize_title($label)] = $value;
+            }
+        }
+        return $out;
     }
 
     private function importImage(string $url,int $parent): int
