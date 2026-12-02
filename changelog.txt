@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-12-02 - version 0.9.2
+* Optional gallery per variation (setting "On the product page, show every photo of the chosen variation"): choosing a variation, for example a colour, replaces the product gallery with every photo received for that variation, and choosing again or clearing the selection restores the product photos. Off by default; WooCommerce's own main image switch is unchanged when the setting is off or the theme uses its own gallery.
+
 2026-12-02 - version 0.9.1
 * Received product attributes named like one of the store's shared attributes (Products > Attributes, used by the shop filters) now stay on that shared attribute: missing terms are created, variations use the term, and the product stays in the Colour / Size filters. Other attributes stay on the product as before. Setting shared_attributes=false keeps the previous behaviour.
 

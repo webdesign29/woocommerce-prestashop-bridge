@@ -1912,3 +1912,6 @@ msgstr "Renseignez « Conserver le stock (minutes) » dans WooCommerce > Réglag
 
 msgid "Complete the order when the till marks it as handed to the customer (sends the WooCommerce \"completed\" email)"
 msgstr "Terminer la commande quand la caisse la marque remise au client (envoie l’e-mail WooCommerce « commande terminée »)"
+
+msgid "On the product page, show every photo of the chosen variation (gallery per colour)"
+msgstr "Sur la fiche produit, afficher toutes les photos de la déclinaison choisie (galerie par coloris)"

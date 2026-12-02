@@ -1184,6 +1184,9 @@ msgstr ""
 msgid "On hold"
 msgstr ""
 
+msgid "On the product page, show every photo of the chosen variation (gallery per colour)"
+msgstr ""
+
 msgid "Only original orders from this store can be sent."
 msgstr ""
 

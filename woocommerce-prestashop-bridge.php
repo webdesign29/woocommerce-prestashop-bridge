@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Inklura Sync
  * Description: Synchronize WooCommerce, PrestaShop and Shopify: catalogue, stock, orders and customers.
- * Version: 0.9.1
+ * Version: 0.9.2
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -41,7 +41,7 @@ if (!defined('WD29_BRIDGE_VERSION')) {
 require_once __DIR__ . '/includes/I18n.php';
 \WD29\Bridge\I18n::register(__FILE__);
 
-define('WD29_BRIDGE_VERSION', '0.9.1');
+define('WD29_BRIDGE_VERSION', '0.9.2');
 require_once __DIR__ . '/includes/Protocol.php';
 require_once __DIR__ . '/includes/AdminInput.php';
 require_once __DIR__ . '/includes/Licence.php';
@@ -62,6 +62,8 @@ add_action('woocommerce_account_dashboard',['\WD29\Bridge\KerawenAccount','rende
 require_once __DIR__ . '/includes/Refunds.php';
 require_once __DIR__ . '/includes/Suppliers.php';
 require_once __DIR__ . '/includes/Gallery.php';
+require_once __DIR__ . '/includes/VariationGallery.php';
+\WD29\Bridge\VariationGallery::register(__FILE__);
 require_once __DIR__ . '/includes/DiagnosticsAdmin.php';
 require_once __DIR__ . '/includes/ActionsAdmin.php';
 require_once __DIR__ . '/includes/WooAdapter.php';
@@ -292,7 +294,7 @@ function wd29_bridge_admin(): void {
                 $reserve = sanitize_key($_POST['reserve_stock'] ?? 'partner');
                 if (!in_array($reserve, \WD29\Bridge\TillPartner::LOCAL_RESERVE, true)) { throw new \RuntimeException(\WD29\Bridge\I18n::t('Invalid stock reservation setting.')); }
                 $engine->validateSettings($mode, $peer, $secret !== '' ? $secret : ($config['secret'] ?? ''));
-                update_option('wd29_bridge_config', ['mode' => $mode, 'peer' => $peer, 'secret' => $secret !== '' ? $secret : ($config['secret'] ?? ''), 'conflict_policy' => $policy, 'native_customers'=>!empty($_POST['native_customers']), 'sync_gallery_removals'=>!empty($_POST['sync_gallery_removals']), 'kerawen_accounts'=>!empty($_POST['kerawen_accounts']), 'reserve_stock'=>$reserve, 'till_collected_completes'=>!empty($_POST['till_collected_completes'])] + $config, false);
+                update_option('wd29_bridge_config', ['mode' => $mode, 'peer' => $peer, 'secret' => $secret !== '' ? $secret : ($config['secret'] ?? ''), 'conflict_policy' => $policy, 'native_customers'=>!empty($_POST['native_customers']), 'sync_gallery_removals'=>!empty($_POST['sync_gallery_removals']), 'kerawen_accounts'=>!empty($_POST['kerawen_accounts']), 'reserve_stock'=>$reserve, 'till_collected_completes'=>!empty($_POST['till_collected_completes']), 'variation_gallery'=>!empty($_POST['variation_gallery'])] + $config, false);
                 $message = \WD29\Bridge\I18n::t('Settings saved.') . $engine->settingsChanged($config);
             } elseif ($action === 'restore_gallery') {
                 $engine->adapter->restoreGallery((\WD29\Bridge\AdminInput::text($_POST, 'gallery_record', '') ?? '')); $message=\WD29\Bridge\I18n::t('Gallery images reattached; product captured.');
@@ -347,6 +349,7 @@ function wd29_bridge_admin(): void {
     echo \WD29\Bridge\I18n::t('<p><label>Shared secret <input type="password" name="secret" autocomplete="new-password" value=""></label> Leave blank to keep the saved secret.</p>');
     echo '<p><label><input type="checkbox" name="native_customers" value="1" '.checked(!empty($config['native_customers']),true,false).\WD29\Bridge\I18n::t('> Create native customer accounts for registered customers from the other store (independent passwords, no merging by email)</label></p>');
     echo '<p><label><input type="checkbox" name="sync_gallery_removals" value="1" '.checked(!empty($config['sync_gallery_removals']),true,false).\WD29\Bridge\I18n::t('> Detach imported images removed from the partner store (retain files and manually added images)</label></p>');
+    echo '<p><label><input type="checkbox" name="variation_gallery" value="1" '.checked(!empty($config['variation_gallery']),true,false).'> '.esc_html(\WD29\Bridge\I18n::t('On the product page, show every photo of the chosen variation (gallery per colour)')).'</label></p>';
     echo '<p><label><input type="checkbox" name="kerawen_accounts" value="1" '.checked(!empty($config['kerawen_accounts']),true,false).\WD29\Bridge\I18n::t('> Show KerAwen points and benefits in the WooCommerce customer account (read only)</label></p>');
     // 0.9.0: web order stock reservation and partner till order statuses.
     $partner = $engine->partnerProfile(); $partnerReserve = $partner['settings']['reserve_stock'] ?? '';

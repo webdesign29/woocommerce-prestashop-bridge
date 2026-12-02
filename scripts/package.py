@@ -13,7 +13,7 @@ parser.add_argument('--companion', type=Path)
 args = parser.parse_args()
 marketplace = args.channel == 'woo-marketplace'
 slug = 'inklura-sync' if marketplace else 'woocommerce-prestashop-bridge'
-files = [root / 'includes' / 'admin-design.css', root / 'includes' / 'admin-design.js', root / 'includes' / 'product-links.js', root / 'includes' / 'record-panel.js'] + [root / name for name in ['woocommerce-prestashop-bridge.php', 'README.md', 'CHANGELOG.md', 'LICENSE', 'OPERATIONS.md', 'ACCEPTANCE.md', 'SUPPLIERS.md', 'CUSTOM-FIELDS.md', 'GALLERY.md', 'docs/KERAWEN-COMMERCE.md', 'docs/SHOPIFY.md', 'docs/MARKETPLACE-EDITION.md']]
+files = [root / 'includes' / 'admin-design.css', root / 'includes' / 'admin-design.js', root / 'includes' / 'product-links.js', root / 'includes' / 'record-panel.js', root / 'includes' / 'variation-gallery.js'] + [root / name for name in ['woocommerce-prestashop-bridge.php', 'README.md', 'CHANGELOG.md', 'LICENSE', 'OPERATIONS.md', 'ACCEPTANCE.md', 'SUPPLIERS.md', 'CUSTOM-FIELDS.md', 'GALLERY.md', 'docs/KERAWEN-COMMERCE.md', 'docs/SHOPIFY.md', 'docs/MARKETPLACE-EDITION.md']]
 files += sorted((root / 'languages').glob('*'))
 files.append(root / 'includes' / 'i18n.js')
 for directory in ['includes']:

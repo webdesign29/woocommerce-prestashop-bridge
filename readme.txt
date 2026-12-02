@@ -4,7 +4,7 @@ Requires at least: 6.5
 Tested up to: 7.1.3
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 0.9.1
+Stable tag: 0.9.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,9 @@ When the optional Shopify connection is enabled, selected product, inventory, cu
 The direct-sale edition sends its license key, platform, local store URL, configured partner URL and plugin version to https://plugins.inklura.fr for activation, daily verification and licensed updates. No synchronized catalog, order or customer records are sent to that license service.
 
 == Changelog ==
+
+= 0.9.2 =
+* Optional gallery per variation: on the product page, choosing a colour shows every photo received for that variation, not only its main image. Off by default.
 
 = 0.9.1 =
 * Received product attributes named like one of the store's shared attributes (Products > Attributes) stay on that shared attribute and its terms, so the products remain in the shop filters.
