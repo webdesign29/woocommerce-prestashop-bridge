@@ -4,7 +4,7 @@ Requires at least: 6.5
 Tested up to: 7.1.3
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 0.9.2
+Stable tag: 0.9.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,9 @@ When the optional Shopify connection is enabled, selected product, inventory, cu
 The direct-sale edition sends its license key, platform, local store URL, configured partner URL and plugin version to https://plugins.inklura.fr for activation, daily verification and licensed updates. No synchronized catalog, order or customer records are sent to that license service.
 
 == Changelog ==
+
+= 0.9.3 =
+* Optional common loyalty with the partner till (setting "Common loyalty with the till", off by default): a "My loyalty" tab in the customer account shows the points balance shared with the shop and every usable loyalty voucher, turns points into a voucher, and applies a voucher to the cart; at checkout the voucher is reserved in Inklura for the order, so it can never be spent twice with the till, and it is given back when the order is cancelled or refunded.
 
 = 0.9.2 =
 * Optional gallery per variation: on the product page, choosing a colour shows every photo received for that variation, not only its main image. Off by default.

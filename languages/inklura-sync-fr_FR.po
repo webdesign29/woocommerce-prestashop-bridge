@@ -1915,3 +1915,99 @@ msgstr "Terminer la commande quand la caisse la marque remise au client (envoie 
 
 msgid "On the product page, show every photo of the chosen variation (gallery per colour)"
 msgstr "Sur la fiche produit, afficher toutes les photos de la déclinaison choisie (galerie par coloris)"
+
+msgid "%1$d points give a voucher of %2$s, valid for %3$d months."
+msgstr "%1$d points donnent un bon de %2$s, valable %3$d mois."
+
+msgid "%s points"
+msgstr "%s points"
+
+msgid "A voucher can be used on this site or in the shop. Online, it applies to the cart; you can also type its code as a coupon."
+msgstr "Un bon s’utilise sur ce site ou en boutique. En ligne, il s’applique au panier ; vous pouvez aussi saisir son code comme code promo."
+
+msgid "Available"
+msgstr "Disponible"
+
+msgid "Code"
+msgstr "Code"
+
+msgid "Common loyalty with the till"
+msgstr "Fidélité commune avec la caisse"
+
+msgid "Loyalty is temporarily unavailable. Please try again in a moment."
+msgstr "La fidélité est momentanément indisponible. Réessayez dans un instant."
+
+msgid "Loyalty voucher(s) held at the till for this order: %s."
+msgstr "Bon(s) fidélité réservé(s) à la caisse pour cette commande : %s."
+
+msgid "My loyalty"
+msgstr "Ma fidélité"
+
+msgid "My loyalty vouchers"
+msgstr "Mes bons fidélité"
+
+msgid "No voucher available at the moment."
+msgstr "Aucun bon disponible pour le moment."
+
+msgid "Points and vouchers stay in Inklura: the same balance in the shop and on this site. Nothing is shown to customers until \"Fidélité commune avec le site\" is also switched on in the till (Clients > Règles) or in Manage."
+msgstr "Les points et les bons restent dans Inklura : le même solde en boutique et sur ce site. Rien n’est montré aux clients tant que « Fidélité commune avec le site » n’est pas aussi activée dans la caisse (Clients > Règles) ou dans Manage."
+
+msgid "Show the \"My loyalty\" tab in the customer account (points and vouchers) and accept loyalty vouchers in the cart"
+msgstr "Afficher l’onglet « Ma fidélité » dans le compte client (points et bons) et accepter les bons fidélité dans le panier"
+
+msgid "The loyalty programme is paused."
+msgstr "La fidélité est en pause."
+
+msgid "The loyalty programme shared with the shop is not active yet."
+msgstr "La fidélité commune avec la boutique n’est pas encore active."
+
+msgid "The loyalty voucher cannot be checked at the moment. Please try again in a moment."
+msgstr "Le bon fidélité ne peut pas être vérifié pour le moment. Réessayez dans un instant."
+
+msgid "The older \"inklura-fidelite-commune.php\" companion is installed: it stays in charge until you remove it from wp-content/mu-plugins."
+msgstr "L’ancien compagnon « inklura-fidelite-commune.php » est installé : il reste en service tant que vous ne l’avez pas retiré de wp-content/mu-plugins."
+
+msgid "The same balance in the shop and on this site."
+msgstr "Le même solde en boutique et sur ce site."
+
+msgid "The voucher could not be created."
+msgstr "Le bon n’a pas pu être créé."
+
+msgid "This loyalty voucher is no longer available for this amount. Remove it from the cart and try again."
+msgstr "Ce bon fidélité n’est plus disponible pour ce montant. Retirez-le du panier et réessayez."
+
+msgid "This voucher is no longer available."
+msgstr "Ce bon n’est plus disponible."
+
+msgid "Turn %d points into a voucher"
+msgstr "Transformer %d points en bon"
+
+msgid "Unexpected answer. Please try again in a moment."
+msgstr "Réponse inattendue. Réessayez dans un instant."
+
+msgid "Use in my cart"
+msgstr "Utiliser dans mon panier"
+
+msgid "Voucher of %s"
+msgstr "Bon de %s"
+
+msgid "You do not have enough points yet."
+msgstr "Vous n’avez pas encore assez de points."
+
+msgid "You have loyalty vouchers:"
+msgstr "Vous avez des bons fidélité :"
+
+msgid "Your account is not linked to the shop loyalty programme yet."
+msgstr "Votre compte n’est pas encore relié à la fidélité de la boutique."
+
+msgid "Your loyalty balance is temporarily unavailable. Please try again in a moment."
+msgstr "Votre solde de points est momentanément indisponible. Réessayez dans un instant."
+
+msgid "Your voucher of %1$s is ready (code %2$s). You can use it on this site and in the shop."
+msgstr "Votre bon de %1$s est prêt (code %2$s). Il s’utilise sur ce site et en boutique."
+
+msgid "Your vouchers are temporarily unavailable."
+msgstr "Vos bons sont momentanément indisponibles."
+
+msgid "until %s"
+msgstr "jusqu’au %s"

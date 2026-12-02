@@ -890,7 +890,7 @@ final class Engine
     /** Fields added to the health answer for a partner till (ignored by older partners). */
     private function partnerHealth(): array
     {
-        return ['version' => method_exists($this->adapter, 'pluginVersion') ? $this->adapter->pluginVersion() : '', 'capabilities' => TillPartner::CAPABILITIES, 'reserve_stock' => $this->reserveMode(), 'reserve_stock_local' => in_array($this->config()['reserve_stock'] ?? 'partner', TillPartner::LOCAL_RESERVE, true) ? ($this->config()['reserve_stock'] ?? 'partner') : 'partner'];
+        return ['version' => method_exists($this->adapter, 'pluginVersion') ? $this->adapter->pluginVersion() : '', 'capabilities' => TillPartner::CAPABILITIES, 'reserve_stock' => $this->reserveMode(), 'reserve_stock_local' => in_array($this->config()['reserve_stock'] ?? 'partner', TillPartner::LOCAL_RESERVE, true) ? ($this->config()['reserve_stock'] ?? 'partner') : 'partner', 'common_loyalty' => !empty($this->config()['common_loyalty'])];
     }
 
     public function diagnostics(?int $now=null): array

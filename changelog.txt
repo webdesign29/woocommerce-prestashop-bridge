@@ -1,5 +1,8 @@
 *** Inklura Sync Changelog ***
 
+2026-12-02 - version 0.9.3
+* Optional common loyalty with the partner till (setting "Common loyalty with the till", off by default, and active only once the till also switched on "Fidélité commune avec le site"): "My loyalty" account tab (balance shared with the shop, palier, conversion of points into a voucher, list of usable vouchers with "Use in my cart"), vouchers listed above the cart and checkout, a loyalty voucher typed or applied as a coupon becomes a fixed cart amount, held in Inklura for the order when it is placed (released when removed from the order or when the checkout stops; captured when paid; released or credited back when cancelled or refunded in full). The older inklura-fidelite-commune.php mu-plugin keeps priority while installed.
+
 2026-12-02 - version 0.9.2
 * Optional gallery per variation (setting "On the product page, show every photo of the chosen variation"): choosing a variation, for example a colour, replaces the product gallery with every photo received for that variation, and choosing again or clearing the selection restores the product photos. Off by default; WooCommerce's own main image switch is unchanged when the setting is off or the theme uses its own gallery.
 
